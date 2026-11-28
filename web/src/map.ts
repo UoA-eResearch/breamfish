@@ -759,8 +759,8 @@ export class BayMap {
         }
         const source = this.flow.source;
         if (source?.model_km != null) {
-          // Our own run, on trial. Say so, and say what it has not been through.
-          windNote.textContent = `On trial: our own forecast for this hour, worked out in ${source.model_km} km squares. It has not yet been checked against measured wind, and hills narrower than a few kilometres are still too small for it. Faster, longer and heavier is stronger.`;
+          // Our own run, on trial. Say so, and how it has compared so far (docs/wind-check.md).
+          windNote.textContent = `On trial: our own forecast for this hour, worked out in ${source.model_km} km squares. Against one week of wind measured around the harbour it was no better than the public forecast, and a little too light; hills narrower than a few kilometres are still too small for it. Faster, longer and heavier is stronger.`;
         } else {
           // The forecast knows nothing finer than its own squares. Say how big they are.
           const squares = cell ? ` in squares about ${Math.round(cell[0])} by ${Math.round(cell[1])} km` : "";
