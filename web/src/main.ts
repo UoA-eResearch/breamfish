@@ -13,7 +13,7 @@ const WIND_STALE_MS = 12 * 3_600_000;
 const WIDE = window.matchMedia("(min-width: 860px)");
 /**
  * Our own 1 km wind forecast is drawn wherever it has the hour, labelled as on trial until it
- * has been checked against measured wind. ?fine=0 hides it in this browser, ?fine=1 shows it again.
+ * has been shown to be closer to measured wind than the public forecast. ?fine=0 hides it in this browser, ?fine=1 shows it again.
  */
 const FINE_WIND = (() => {
   const asked = new URLSearchParams(window.location.search).get("fine");
