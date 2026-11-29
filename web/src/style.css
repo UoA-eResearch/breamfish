@@ -335,6 +335,7 @@ a {
 }
 
 /* The rule above would otherwise beat the hidden attribute. */
+.layers-key[hidden],
 .layers-seasons[hidden] {
   display: none;
 }

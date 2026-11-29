@@ -1,5 +1,6 @@
 import "./style.css";
 import { drawCharts, type ChartSet } from "./charts";
+import { Currents } from "./currents";
 import { comfortClass, comfortSentence, compass, STYLES } from "./comfort";
 import { loadJson, type Conditions, type SeabedManifest, type Status, type Style, type VectorField, type Zone } from "./data";
 import { BayMap } from "./map";
@@ -389,6 +390,8 @@ async function refresh(): Promise<void> {
     // Our own finer forecast, on trial. Not fetched in a browser that has asked to hide it.
     const fine = FINE_WIND ? await loadJson<VectorField>("/data/wind_fine.json").catch(() => null) : null;
     bayMap.setFineWind(fresh(fine) ? fine : null);
+    // Predicted tidal currents. The days themselves are fetched only if they are shown.
+    bayMap.setCurrents(await Currents.load().catch(() => null));
     const times = conditions.hours.map((h) => Date.parse(h));
     const now = Date.now();
     let nowIndex = 0;

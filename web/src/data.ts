@@ -280,6 +280,45 @@ export interface HabitatManifest {
   limits: string[];
 }
 
+/** currents.json: the tidal currents' lattice, and which days there are. Mirrors breamfish/currents.py. */
+export interface CurrentsIndex {
+  schema: number;
+  generated_at: string;
+  unit: string;
+  /** One stored step, in knots. */
+  step_kn: number;
+  version: string;
+  made: string;
+  /** Rows north to south and columns west to east; they are not evenly spaced. */
+  lats: number[];
+  lons: number[];
+  /** Base64: one bit a lattice point, row by row from the north-west, first point in the top bit. Set where there is water at every tide. */
+  wet: string;
+  points: number;
+  days: { date: string; file: string; hours: string[] }[];
+  source: { id: string; name: string };
+  how?: string;
+  limits?: string[];
+  sources?: { label: string; url: string; licence: string }[];
+  check?: {
+    level_rms_m: number;
+    level_held_out_rms_m: number;
+    gauge: string;
+    gauge_source: string;
+    levels: { name: string; model_m: number; model_deg: number; gauge_m: number; gauge_deg: number }[];
+    speeds: { where: string; peak_m_s: number; usual_peak_m_s: number; held_out_rms_m_s: number }[];
+  };
+}
+
+/** One day of them. Base64 of signed bytes: for each hour, a value for each wet point. */
+export interface CurrentsDay {
+  schema: number;
+  date: string;
+  hours: string[];
+  u: string;
+  v: string;
+}
+
 /** Which passes of the satellite a boat count covers. */
 export type BoatGroup = "all" | "weekend" | "weekday";
 

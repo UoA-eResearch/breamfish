@@ -39,6 +39,22 @@ Things to know about these:
 - **How it is judged.** Northport's public weather page (`northport.co.nz/weatherfeed`, read 28 November 2026) gives measured wind at Berth 2, Marsden Pt Lead, One Tree Point, Portland and two other spots in the port, updated about every ten minutes, and wave height, period and direction from two wave-rider buoys. The cluster records it every ten minutes and compares both forecasts with it at the same hours and lead times. It is not shown on the site: Northport publishes it for navigation, with a disclaimer and no licence. Northport does not say where its sensors are; the positions used are the places they are named after (OpenStreetMap), probably within about 1 km. All are in the harbour, not over the open bay, so they test the forecast at its edge. The wave buoys could later check the wave forecast the same way.
 - **Nothing here is a second opinion yet.** WRF is steered by GFS; the wind the site draws for everyone is a different forecast. Where they agree is not independent evidence that either is right.
 
+## On trial: tidal currents
+
+Predicted by our own tide model; see [currents.md](currents.md).
+
+| Source | Used for | Access | Licence and attribution |
+|---|---|---|---|
+| [EOT20](https://doi.org/10.17882/79489) global ocean tide model | The tide along the model's open edge | SEANOE, no registration; one 2.3 GB archive, of which the ocean half (1.2 GB) was fetched once and only the corner round the bay kept | CC BY 4.0 (a badge on its page; the files' own licence field says "None"). Hart-Davis and others 2021 |
+| [SCHISM](https://github.com/schism-dev/schism) 5.13 | The model | Built on the cluster, without ParMETIS (its licence is restrictive) | Apache 2.0 |
+| Marsden Point sea level, hourly, [1984](https://doi.org/10.1594/PANGAEA.439371) and [1985](https://doi.org/10.1594/PANGAEA.439372) | Checking the model's levels | PANGAEA, two text files | CC BY 3.0, University of Hawaii Sea Level Center |
+
+Read 29 November 2026:
+
+- **No table of Marsden Point's tidal constituents is published** by LINZ, NIWA or the regional council that could be found. They were fitted to the 1984 to 1985 record above and, to check it, to LINZ's predictions for 2026. The two agree (M2 0.89 m and 221°, against 0.93 m and 217°). The record's times are UTC: the fit would be hours out otherwise.
+- **Currents, as other people's models and measurements give them.** Northport's consent application (LU2200107, "Existing environment", on wdc.govt.nz): 1.1 to 1.3 m/s depth-averaged at springs at Marsden Point and up to 1.5 m/s off Home Point. MetOcean Solutions (February 2021) gives neaps at about half of springs near the port, and an ebb stronger than the flood. The 1.1 to 1.3 is repeated from one study of the 1980s. Vessel-mounted current measurements exist (MetOcean 2017, Crude Shipping Project) but not as public data.
+- **Not used:** FES2022 and TPXO, which need registration; the council's gauge, with no open licence found.
+
 ## On trial: boats seen from space
 
 Shown on the map as its own layer, labelled as on trial. How it is made and checked: [boats.md](boats.md).

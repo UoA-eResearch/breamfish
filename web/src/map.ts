@@ -14,7 +14,9 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { Protocol } from "pmtiles";
 import { comfortClass } from "./comfort";
 import { loadJson, type BoatGroup, type BoatsManifest, type ReliefArchive, type SeabedManifest, type Season, type Style, type VectorField } from "./data";
-import { FLOW_BANDS, FlowLayer } from "./flow";
+import { compass } from "./comfort";
+import type { Currents } from "./currents";
+import { CURRENT_LOOK, FlowLayer, type FlowLook, WIND_LOOK } from "./flow";
 import { Habitat, type HabitatPoint } from "./habitat";
 import type { Rgba } from "./paint";
 import { BOTTOM_COLOUR, DEPTH_BANDS, Seabed, type Overlay, type SeabedPoint } from "./seabed";
@@ -91,6 +93,18 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", className 
 }
 
 /** What a tap on the water says. Everything in it comes from the seabed grids as built. */
+/** The key to a field of streaks: a line of each weight. */
+function flowKey(look: FlowLook): HTMLElement[] {
+  return look.bands.map((band, i) => {
+    const item = el("li", band.label);
+    const line = el("i");
+    line.style.width = `${10 + i * 6}px`;
+    line.style.height = `${Math.max(1.5, band.width * 1.4)}px`;
+    item.prepend(line);
+    return item;
+  });
+}
+
 function describeSpot(point: SeabedPoint, reading = ""): HTMLElement {
   const box = el("div", "", "spot");
   const measured = point.quality.key === "measured";
@@ -224,7 +238,16 @@ export class BayMap {
   private contours = stored("contours") !== "off";
   /** The forecast wind, drawn moving over everything else. */
   private flow: FlowLayer;
-  private wind = stored("wind") !== "off";
+  private wind = stored("wind") !== "off" && stored("current") !== "on";
+  /** The tidal current, drawn the same way. Never with the wind: two sets of streaks cannot be told apart. */
+  private tideFlow: FlowLayer;
+  private current = stored("current") === "on";
+  private currents: Currents | null = null;
+  /** What became of the current for the hour shown. */
+  private currentState: "loading" | "ready" | "none" = "none";
+  private hour = "";
+  /** The open popup's line about the current, which follows the hour. */
+  private currentLine: { popup: maplibregl.Popup; line: HTMLElement; at: maplibregl.LngLat } | null = null;
   /** Shaded relief over the water, where the depth was measured. */
   private relief = stored("relief") !== "off";
   private reliefLayers: string[] = [];
@@ -279,8 +302,10 @@ export class BayMap {
     this.map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
     this.map.dragRotate.disable();
     this.map.touchZoomRotate.disableRotation();
-    this.flow = new FlowLayer(this.map);
+    this.flow = new FlowLayer(this.map, WIND_LOOK);
     this.flow.setShown(this.wind);
+    this.tideFlow = new FlowLayer(this.map, CURRENT_LOOK);
+    this.tideFlow.setShown(this.current);
     this.map.on("load", () => {
       this.addOverlays();
       void this.addSeabed();
@@ -604,7 +629,59 @@ export class BayMap {
     const had = this.flow.available;
     const from = this.flow.source?.id;
     this.flow.setHour(iso);
+    if (iso !== this.hour) {
+      this.hour = iso;
+      void this.loadCurrent();
+    }
     if (had !== this.flow.available || from !== this.flow.source?.id) this.renderControl();
+  }
+
+  /** The tidal currents, or null when there are none. */
+  setCurrents(currents: Currents | null): void {
+    if (!currents && !this.currents) return;
+    if (currents && !currents.differs(this.currents)) return;
+    this.currents = currents;
+    void this.loadCurrent();
+    this.renderControl();
+  }
+
+  /** Fetch and draw the current for the hour shown, if it is wanted. */
+  private async loadCurrent(): Promise<void> {
+    const { currents, hour } = this;
+    if (!this.current || !hour) return;
+    const was = this.currentState;
+    if (was !== "ready") this.currentState = currents ? "loading" : "none";
+    let field: VectorField | null = null;
+    try {
+      field = currents ? await currents.at(hour) : null;
+    } catch (error) {
+      console.error(error);
+    }
+    // Another hour was chosen while this one was on its way.
+    if (hour !== this.hour || currents !== this.currents) return;
+    this.tideFlow.setHour(hour);
+    this.tideFlow.setField(field);
+    this.currentState = field ? "ready" : "none";
+    this.renderControl();
+    this.updateCurrentLine();
+  }
+
+  /** Keep an open popup's line about the current to the hour and the layer now shown. */
+  private updateCurrentLine(): void {
+    if (!this.currentLine?.popup.isOpen()) return;
+    const { line, at } = this.currentLine;
+    line.textContent = this.describeCurrent(at.lng, at.lat);
+    line.hidden = !line.textContent;
+  }
+
+  /** The current at a place at the hour shown, in words, or "" when it is not being drawn. */
+  private describeCurrent(lon: number, lat: number): string {
+    const at = this.current && this.tideFlow.available ? this.tideFlow.sample(lon, lat) : null;
+    if (!at) return "";
+    const speed = Math.hypot(at[0], at[1]);
+    if (speed < 0.05) return "Tidal current: next to none at the hour shown";
+    const towards = ((Math.atan2(at[0], at[1]) * 180) / Math.PI + 360) % 360;
+    return `Tidal current: ${speed.toFixed(1)} kn towards ${compass(towards)} at the hour shown`;
   }
 
   /** The layer picker and its key, as a map control under the zoom buttons. */
@@ -618,6 +695,8 @@ export class BayMap {
     const note = el("p", "", "layers-note");
     const windKey = el("ul", "", "layers-key layers-wind");
     const windNote = el("p", "", "layers-note");
+    const currentKey = el("ul", "", "layers-key layers-wind");
+    const currentNote = el("p", "", "layers-note");
     const reliefNote = el("p", manifest.relief?.note ?? "", "layers-note");
 
     const swatch = (name: string, label: string) => {
@@ -749,14 +828,7 @@ export class BayMap {
       if (!this.flow.available) {
         windNote.textContent = "No wind forecast to draw for this hour.";
       } else {
-        for (const [i, band] of FLOW_BANDS.entries()) {
-          const item = el("li", band.label);
-          const line = el("i");
-          line.style.width = `${10 + i * 6}px`;
-          line.style.height = `${Math.max(1.5, band.width * 1.4)}px`;
-          item.prepend(line);
-          windKey.append(item);
-        }
+        windKey.append(...flowKey(WIND_LOOK));
         const source = this.flow.source;
         if (source?.model_km != null) {
           // Our own run, on trial. Say so, and how it has compared so far (docs/wind-check.md).
@@ -766,6 +838,23 @@ export class BayMap {
           const squares = cell ? ` in squares about ${Math.round(cell[0])} by ${Math.round(cell[1])} km` : "";
           windNote.textContent = `Forecast wind for the hour shown in the panel: faster, longer and heavier is stronger. The forecast works${squares}, so it does not show shelter close under the hills.`;
         }
+      }
+
+      currentKey.replaceChildren();
+      currentKey.hidden = !this.current || this.currentState !== "ready";
+      currentNote.hidden = !this.current;
+      if (!this.current) return;
+      if (this.currentState === "ready") {
+        currentKey.append(...flowKey(CURRENT_LOOK));
+        const link = el("a", "How it is worked out, and checked");
+        link.href = `${METHODS}#currents`;
+        currentNote.replaceChildren(
+          "On trial: the tide's current at the hour shown in the panel, from our own tide model. Averaged from surface to bottom, and the tide alone: no wind, waves or river. Blank where the bottom dries. Not for navigation. ",
+          link,
+          ".",
+        );
+      } else {
+        currentNote.textContent = this.currentState === "loading" ? "Fetching the current for this day." : "No current to draw for this hour.";
       }
     };
 
@@ -819,15 +908,38 @@ export class BayMap {
     wind.addEventListener("change", () => {
       this.wind = wind.checked;
       store("wind", wind.checked ? "on" : "off");
+      if (this.wind) setCurrent(false);
       this.flow.setShown(this.wind);
       render();
     });
+    const tide = el("input");
+    tide.type = "checkbox";
+    tide.checked = this.current;
+    const setCurrent = (on: boolean) => {
+      this.current = on;
+      tide.checked = on;
+      store("current", on ? "on" : "off");
+      this.tideFlow.setShown(on);
+      if (on) void this.loadCurrent();
+      else this.updateCurrentLine();
+    };
+    tide.addEventListener("change", () => {
+      setCurrent(tide.checked);
+      if (this.current && this.wind) {
+        this.wind = false;
+        wind.checked = false;
+        this.flow.setShown(false);
+      }
+      render();
+    });
+    const tideRow = el("label", "", "layers-contours");
+    tideRow.append(tide, "Tidal current");
     const windRow = el("label", "", "layers-contours");
     windRow.append(wind, "Wind");
 
     box.append(summary, choices, seasons, groups, linesRow, key, note);
     if (this.reliefLayers.length) box.append(shadingRow, reliefNote);
-    box.append(windRow, windKey, windNote);
+    box.append(windRow, windKey, windNote, tideRow, currentKey, currentNote);
     this.renderControl = render;
     render();
     return { onAdd: () => box, onRemove: () => box.remove() };
@@ -913,8 +1025,12 @@ export class BayMap {
         const square = map.queryRenderedFeatures(event.point, { layers: ["boats-fill"] })[0];
         if (square?.properties) content.append(describeBoats(square.properties, this.boats));
       }
+      const line = el("p", "", "spot-current");
+      this.currentLine = { popup, line, at: event.lngLat };
+      if (!onLand) content.append(line);
       if (spot) content.append(rating, describeSpot(spot, this.seabed?.manifest.layers.fine_roughness?.reading));
       popup.setDOMContent(content).addTo(map);
+      this.updateCurrentLine();
       // Once it has been laid out, so its real size and place are known.
       requestAnimationFrame(() => this.reveal(popup));
       if (spot && habitat && this.seabed) {

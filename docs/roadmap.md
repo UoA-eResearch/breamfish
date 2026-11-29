@@ -10,9 +10,10 @@ Each stage ends with something live on the site.
 | **2b Wind on the map** (built 27 November 2026) | The forecast wind drawn moving over the map for the hour chosen in the panel; still arrows where the device asks for less motion | Open-Meteo, a lattice of 48 model cells |
 | **2c Seabed relief** (built 28 November 2026) | Shaded relief where the depth was measured, so reefs, channels and banks show as shapes; a rough-ground layer, shown on the map and in a tap, to find reef the habitat map misses. Flat shading only, no tilted 3D view | LINZ LiDAR at 2 m, the 20 m multibeam model |
 | **2d Boats seen from space** (built 28 November 2026, on trial) | Where boats were seen by satellite at about 11:25 on fine days since 2017, in 1 km squares, for all passes, weekends and holidays, and weekdays; tap a square for its counts. Where people take boats, not where fish are. See [boats.md](boats.md) | Sentinel-2 L2A, labelled by an open-weights vision model on the cluster's GPU |
+| **2e Tidal currents** (built 29 November 2026, on trial) | The tide's current at the hour chosen in the panel, drawn moving over the harbour and the bay; tap the water for speed and direction. See [currents.md](currents.md) | Our own run of the SCHISM tide model, driven by EOT20; LINZ depths |
 | 3 Dynamic index | Hourly seven-day frames, time slider, a "why this score" panel, best-window summary, offline caching | Satellite sea temperature, tide stage and range, Ruakaka river flow |
 | 4 Evidence loop | A "how good is this?" page, bottom temperature from fishing-gear sensors, a templated daily briefing, a rules watcher, an optional catch log, weak labels from published fishing reports | Mangōpare sensors, fishing reports |
-| 5 Cluster | Modelled tidal currents and nearshore waves replace the proxies; a daily wind forecast at about 1 km replaces the lattice | One-off and daily jobs on a Slurm cluster |
+| 5 Cluster | Nearshore waves replace the proxies; a daily wind forecast at about 1 km replaces the lattice | One-off and daily jobs on a Slurm cluster |
 | 6 More species | Kingfish, kahawai, trevally, gurnard, john dory | As above |
 
 ## Why a habitat index and not a catch prediction
@@ -60,7 +61,7 @@ A catch log comes later, to start building the local dataset that would let the 
 
 It does not help the website or the hourly pipeline, which take seconds on one small server. It does not help the fish index either: that is short of records, not of computing. It helps with the physics, in two one-off jobs whose results are small files the server can use indefinitely, and one daily job:
 
-1. **A 2D tidal model of the harbour and bay** (SCHISM or Delft3D-FM, run with MPI in restartable chunks), validated against the Marsden Point gauge and reduced to harmonic constituents for each cell. This fills the one real data gap: nobody publishes currents at the harbour entrance. The currents can be drawn by the same code that draws the wind (`web/src/flow.ts`).
+1. **A 2D tidal model of the harbour and bay.** Built 29 November 2026 with SCHISM, reduced to harmonic constants for each place, and on the site on trial: [currents.md](currents.md). Nobody publishes currents at the harbour entrance as data, so it is checked on levels at Marsden Point.
 2. **A nearshore wave lookup table** (SWAN, as a job array over offshore height, period and direction), because the public wave forecast stops several kilometres offshore.
 3. **A daily wind forecast at about 1 km** (decided 27 November 2026). The public forecast works in squares about 8 by 10 km, four or five across the bay, and cannot show the shelter under Bream Head or Manaia. A regional weather model nested down to the bay could. It writes a `wind.json` of the shape the site already reads, so nothing on the site changes. The Open-Meteo lattice stays as the fallback: the site must never depend on the cluster having run. It has to be checked against wind measured at Marsden Point before it is shown.
 
