@@ -3,10 +3,11 @@
 // number and every sentence about the index comes from /habitat/manifest.json,
 // which scripts/build_habitat.py writes from the species file; this page lays
 // it out and works nothing out itself. The boat count below it is laid out the
-// same way from /boats/manifest.json (scripts/build_boats.py).
+// same way from /boats/manifest.json (scripts/build_boats.py), and the tidal
+// currents from /data/currents.json (scripts/currents/check.py).
 
 import "./style.css";
-import { loadJson, type BoatsManifest, type Curve, type HabitatFactor, type HabitatManifest, type Season, type ValidationGroup } from "./data";
+import { loadJson, type BoatsManifest, type CurrentsIndex, type Curve, type HabitatFactor, type HabitatManifest, type Season, type ValidationGroup } from "./data";
 
 type Child = Node | string;
 
@@ -231,6 +232,58 @@ if (boatsTarget) {
     .then((manifest) => {
       boatsTarget.replaceChildren(...renderBoats(manifest));
       if (window.location.hash === "#boats") boatsTarget.scrollIntoView();
+    })
+    .catch((error) => console.error(error));
+}
+
+function renderCurrents(index: CurrentsIndex): Node[] {
+  const { check, limits, sources, how } = index;
+  if (!check || !limits || !sources || !how) return [];
+  const knots = (ms: number): string => `${((ms * 3600) / 1852).toFixed(1)} kn`;
+  return [
+    el("h2", "Tidal current"),
+    el("p", el("strong", "On trial. "), "The moving streaks of the Tidal current layer show the current the tide makes at the hour chosen in the panel. It is predicted, not measured, and is not for navigation."),
+    el("p", how),
+    el("h3", "How it compares"),
+    el(
+      "p",
+      `The level of the tide was compared with the gauge at Marsden Point (${check.gauge.replace("Marsden Point, ", "")}), which the model was not shown. Over a year the two differ by about ${Math.round(check.level_rms_m * 100)} cm (root mean square). These are the largest of the waves the tide is made of: how high each is, and how late, in degrees of its own cycle.`,
+    ),
+    table(
+      ["Wave", "Model height", "Gauge height", "Model lag", "Gauge lag"],
+      check.levels.map((r) => [r.name, `${r.model_m.toFixed(3)} m`, `${r.gauge_m.toFixed(3)} m`, `${r.model_deg.toFixed(0)}°`, `${r.gauge_deg.toFixed(0)}°`]),
+    ),
+    el("p", "The fastest the tide alone runs in 2026, and the fastest on an ordinary tide, flood or ebb:"),
+    table(
+      ["Place", "Fastest", "Ordinary tide"],
+      check.speeds.map((s) => [s.where, knots(s.peak_m_s), knots(s.usual_peak_m_s)]),
+    ),
+    el("h3", "What it leaves out"),
+    el("ul", ...limits.map((text) => el("li", text))),
+    el(
+      "p",
+      el(
+        "small",
+        "From: ",
+        ...sources.flatMap((s, i): Child[] => {
+          const link = el("a", s.label);
+          link.href = s.url;
+          link.target = "_blank";
+          link.rel = "noopener";
+          return [i ? "; " : "", link, ` (${s.licence})`];
+        }),
+        `. Built ${index.made}.`,
+      ),
+    ),
+  ];
+}
+
+const currentsTarget = document.getElementById("currents");
+if (currentsTarget) {
+  loadJson<CurrentsIndex>("/data/currents.json")
+    .then((index) => {
+      currentsTarget.replaceChildren(...renderCurrents(index));
+      if (window.location.hash === "#currents") currentsTarget.scrollIntoView();
     })
     .catch((error) => console.error(error));
 }

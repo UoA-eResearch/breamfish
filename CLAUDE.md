@@ -16,6 +16,7 @@ uv run python scripts/build_seabed.py     # rebuild the seabed grids (committed;
 uv run python scripts/build_relief.py     # rebuild the relief tiles and rough ground (committed; after build_seabed.py; no key)
 uv run python scripts/build_habitat.py    # rebuild the habitat index (committed; run after build_seabed.py or a species file change)
 python3 scripts/fetch_habitat_points.py   # refresh the snapper records the index is tested against (committed)
+uv run python scripts/build_currents.py CONSTANTS.npz ABOUT.json  # rebuild the tidal currents after a tide run (committed; docs/currents.md)
 uv run python scripts/build_boats.py URL  # rebuild the boats layer from the cluster's boats/site.json (committed)
 ```
 
@@ -30,6 +31,7 @@ uv run python scripts/build_boats.py URL  # rebuild the boats layer from the clu
 - `scripts/build_relief.py`, with `scripts/seabed/relief.py` (shading, rough ground) and `tiles.py` (map tiles in PMTiles archives): the second hand-run build. It writes `web/public/tiles/relief_*.pmtiles` and `web/public/seabed/fine_roughness.bin.gz`, and owns two entries of the seabed manifest (`relief`, `layers.fine_roughness`) and the last section of `docs/seabed-report.md`. `build_seabed.py` carries those over when it rewrites the rest. `web/src/map.ts` adds the archives as raster sources through the `pmtiles` protocol.
 - `src/breamfish/habitat.py` and `src/breamfish/species/snapper.toml`: the habitat index and everything it is built from, described in [docs/habitat.md](docs/habitat.md). `scripts/build_habitat.py` writes `web/public/habitat/`; `web/src/habitat.ts` and `web/src/methods.ts` read it. `grids.py` and `nztm.py` read grids and project points without numpy.
 - `scripts/build_boats.py` and `web/public/boats/`: boats seen in Sentinel-2 pictures, counted on the cluster and committed as 1 km squares, described in [docs/boats.md](docs/boats.md). `BoatsManifest` in `web/src/data.ts` mirrors its manifest; change both sides together. On trial, and never called fishing spots: it shows where boats were, not where fish are.
+- `src/breamfish/harmonic.py`, `currents.py` and `tide_currents.*`: tidal currents, predicted on the server from committed constants, published as `currents.json` and a file a day, described in [docs/currents.md](docs/currents.md). `CurrentsIndex` in `web/src/data.ts` mirrors it; `web/src/currents.ts` reads it. `scripts/currents/` makes the tide model's inputs and reads its output; the model runs on the cluster. On trial, and never said to be for navigation.
 - `web/src/paint.ts`: paints any grid onto the map a tile at a time. `web/methods.html` is the second page of the site.
 - `.github/workflows/ci.yml`: tests, builds, and publishes the `release` branch that the server runs.
 

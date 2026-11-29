@@ -1,5 +1,5 @@
-// A field of arrows drawn moving over the map: the forecast wind now, and any
-// other field published in the same shape later (a finer wind, tidal currents).
+// A field of arrows drawn moving over the map: the forecast wind, and the tidal
+// currents. Any field in the same shape can be drawn.
 //
 // It draws what the pipeline published and works nothing out about fishing. The
 // values between the published points are read off by straight-line
@@ -12,16 +12,47 @@
 import type * as maplibregl from "maplibre-gl";
 import type { VectorField } from "./data";
 
-/** Strength classes, in the field's own unit (knots for wind). The key in the layer control shows the same. */
-export const FLOW_BANDS: { under: number; label: string; width: number }[] = [
-  { under: 10, label: "Under 10 kn", width: 1.1 },
-  { under: 15, label: "10 to 15 kn", width: 1.5 },
-  { under: 20, label: "15 to 20 kn", width: 2 },
-  { under: Infinity, label: "20 kn and over", width: 2.6 },
-];
+/** How one kind of field is drawn. */
+export interface FlowLook {
+  /** Strength classes, in the field's own unit (knots). The key in the layer control shows the same. */
+  bands: { under: number; label: string; width: number }[];
+  /** Screen pixels a second that a streak covers for each knot. */
+  pxPerKnot: number;
+  /** Nothing weaker than this is given a still arrow, and how many pixels each knot adds to one. */
+  stillFrom: number;
+  stillPxPerKnot: number;
+  /** Streaks thin out over this share of the field's width at its edges, so it has no hard border. */
+  edge: number;
+}
 
-/** Screen pixels a second that a streak covers for each knot. Ten knots crosses a phone in about ten seconds. */
-const PX_PER_S_PER_UNIT = 3.6;
+/** Ten knots of wind crosses a phone in about ten seconds. */
+export const WIND_LOOK: FlowLook = {
+  bands: [
+    { under: 10, label: "Under 10 kn", width: 1.1 },
+    { under: 15, label: "10 to 15 kn", width: 1.5 },
+    { under: 20, label: "15 to 20 kn", width: 2 },
+    { under: Infinity, label: "20 kn and over", width: 2.6 },
+  ],
+  pxPerKnot: 3.6,
+  stillFrom: 0.5,
+  stillPxPerKnot: 1.2,
+  edge: 0.08,
+};
+
+/** A tenth of the wind's speeds, so drawn ten times as fast for each knot. */
+export const CURRENT_LOOK: FlowLook = {
+  bands: [
+    { under: 0.5, label: "Under 0.5 kn", width: 1.1 },
+    { under: 1, label: "0.5 to 1 kn", width: 1.5 },
+    { under: 2, label: "1 to 2 kn", width: 2 },
+    { under: Infinity, label: "2 kn and over", width: 2.6 },
+  ],
+  pxPerKnot: 32,
+  stillFrom: 0.05,
+  stillPxPerKnot: 12,
+  edge: 0.02,
+};
+
 /** Frames are drawn no closer together than this: about 30 a second. */
 const FRAME_MS = 30;
 /** How much of a trail is rubbed out each frame. A trail lasts about two thirds of a second. */
@@ -33,10 +64,6 @@ const MAX_STREAKS = 1600;
 const LIFE = [40, 110];
 /** Still arrows, for people who ask for less motion: one every so many CSS pixels. */
 const ARROW_EVERY = 56;
-/** Streaks thin out over this share of the field's width at its edges, so it has no hard border. */
-const EDGE = 0.08;
-
-const band = (speed: number): number => FLOW_BANDS.findIndex((b) => speed < b.under);
 
 export class FlowLayer {
   private canvas = document.createElement("canvas");
@@ -60,7 +87,10 @@ export class FlowLayer {
   private ink: string;
   private edge: string;
 
-  constructor(private map: maplibregl.Map) {
+  constructor(
+    private map: maplibregl.Map,
+    private look: FlowLook,
+  ) {
     this.canvas.className = "flow";
     this.canvas.setAttribute("aria-hidden", "true");
     // Straight after the map's own canvas: over the map, under the markers and popups.
@@ -140,6 +170,10 @@ export class FlowLayer {
     if (was !== this.available || before !== this.field || this.isStill) this.restart();
   }
 
+  private band(speed: number): number {
+    return this.look.bands.findIndex((b) => speed < b.under);
+  }
+
   private get isStill(): boolean {
     return this.still ?? this.reduced.matches;
   }
@@ -188,8 +222,8 @@ export class FlowLayer {
 
   /** 1 in the body of the field, falling to 0 at its edge. */
   private inside(lon: number, lat: number, [west, south, east, north]: [number, number, number, number]): number {
-    const x = Math.min(lon - west, east - lon) / ((east - west) * EDGE);
-    const y = Math.min(lat - south, north - lat) / ((north - south) * EDGE);
+    const x = Math.min(lon - west, east - lon) / ((east - west) * this.look.edge);
+    const y = Math.min(lat - south, north - lat) / ((north - south) * this.look.edge);
     return Math.max(0, Math.min(1, x, y));
   }
 
@@ -276,7 +310,7 @@ export class FlowLayer {
     ctx.fillRect(0, 0, width, height);
     ctx.globalCompositeOperation = "source-over";
 
-    const paths = FLOW_BANDS.map(() => new Path2D());
+    const paths = this.look.bands.map(() => new Path2D());
     for (let i = 0; i < streaks.length; i += 4) {
       const lon = streaks[i];
       const lat = streaks[i + 1];
@@ -286,8 +320,8 @@ export class FlowLayer {
         continue;
       }
       const from = map.project([lon, lat]);
-      const x = from.x + wind[0] * PX_PER_S_PER_UNIT * seconds;
-      const y = from.y - wind[1] * PX_PER_S_PER_UNIT * seconds;
+      const x = from.x + wind[0] * this.look.pxPerKnot * seconds;
+      const y = from.y - wind[1] * this.look.pxPerKnot * seconds;
       if (x < 0 || y < 0 || x > width || y > height) {
         this.place(i / 4, view);
         continue;
@@ -298,7 +332,7 @@ export class FlowLayer {
       // Near the field's edge only some streaks are drawn, fewer the nearer it is.
       const weight = this.inside(lon, lat, extent);
       if (weight < 1 && (i / 4) % 10 >= weight * 10) continue;
-      const path = paths[band(Math.hypot(wind[0], wind[1]))];
+      const path = paths[this.band(Math.hypot(wind[0], wind[1]))];
       path.moveTo(from.x, from.y);
       path.lineTo(x, y);
     }
@@ -307,20 +341,20 @@ export class FlowLayer {
     // The dark edge first, a little wider, then the light line on top of it.
     ctx.globalAlpha = 0.4;
     ctx.strokeStyle = this.edge;
-    FLOW_BANDS.forEach((b, n) => {
+    this.look.bands.forEach((b, n) => {
       ctx.lineWidth = b.width + 1.4;
       ctx.stroke(paths[n]);
     });
     ctx.globalAlpha = 0.95;
     ctx.strokeStyle = this.ink;
-    FLOW_BANDS.forEach((b, n) => {
+    this.look.bands.forEach((b, n) => {
       ctx.lineWidth = b.width;
       ctx.stroke(paths[n]);
     });
     ctx.globalAlpha = 1;
   };
 
-  /** One arrow at each point of a grid on the screen, pointing where the air is going. */
+  /** One arrow at each point of a grid on the screen, pointing where the air or water is going. */
   drawStill(): void {
     this.wipe();
     if (!this.running) return;
@@ -330,21 +364,21 @@ export class FlowLayer {
     ctx.setTransform(this.scale, 0, 0, this.scale, 0, 0);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    const arrows = FLOW_BANDS.map(() => new Path2D());
+    const arrows = this.look.bands.map(() => new Path2D());
     for (let y = ARROW_EVERY / 2; y < height; y += ARROW_EVERY) {
       for (let x = ARROW_EVERY / 2; x < width; x += ARROW_EVERY) {
         const at = map.unproject([x, y]);
         const wind = this.sample(at.lng, at.lat);
         if (!wind) continue;
         const speed = Math.hypot(wind[0], wind[1]);
-        if (speed < 0.5) continue;
+        if (speed < this.look.stillFrom) continue;
         // Longer for stronger, but never so long that neighbours touch.
-        const length = Math.min(ARROW_EVERY * 0.8, 10 + speed * 1.2);
+        const length = Math.min(ARROW_EVERY * 0.8, 10 + speed * this.look.stillPxPerKnot);
         const dx = (wind[0] / speed) * length;
         const dy = (-wind[1] / speed) * length;
         const tipX = x + dx / 2;
         const tipY = y + dy / 2;
-        const path = arrows[band(speed)];
+        const path = arrows[this.band(speed)];
         path.moveTo(x - dx / 2, y - dy / 2);
         path.lineTo(tipX, tipY);
         // The head: two short strokes back from the tip.
@@ -358,13 +392,13 @@ export class FlowLayer {
     }
     ctx.globalAlpha = 0.45;
     ctx.strokeStyle = this.edge;
-    FLOW_BANDS.forEach((b, n) => {
+    this.look.bands.forEach((b, n) => {
       ctx.lineWidth = b.width + 2;
       ctx.stroke(arrows[n]);
     });
     ctx.globalAlpha = 1;
     ctx.strokeStyle = this.ink;
-    FLOW_BANDS.forEach((b, n) => {
+    this.look.bands.forEach((b, n) => {
       ctx.lineWidth = b.width;
       ctx.stroke(arrows[n]);
     });

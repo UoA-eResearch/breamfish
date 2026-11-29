@@ -7,10 +7,18 @@ from datetime import timedelta
 import pytest
 from conftest import AT_NOW, FIRST_CANNED, NOW, WIND_FIELD, fake_get
 
-from breamfish import refresh
+from breamfish import currents, refresh
 
 DOWN = RuntimeError("connection refused")
 SENTINEL = b'{"schema": 1, "note": "the last good file"}\n'
+
+
+@pytest.fixture(autouse=True)
+def no_currents(monkeypatch):
+    """A week of currents takes seconds to predict, and test_currents.py covers it."""
+    calls = []
+    monkeypatch.setattr(currents, "publish_into", lambda *args: calls.append(args))
+    return calls
 
 
 @pytest.fixture
@@ -287,3 +295,22 @@ def test_a_wind_field_with_nothing_in_the_window_is_not_published(tmp_path, resp
     field = read(tmp_path, "status.json")["sources"][3]
     assert field["ok"] is False
     assert field["message"] == "no wind values for the next seven days"
+
+
+def test_run_predicts_the_currents_for_the_same_hours(tmp_path, responses, no_currents):
+    assert refresh.run(tmp_path, fake_get(responses), NOW) == 0
+    published, _, hours, now = no_currents[0]
+    assert published == tmp_path / "published"
+    assert hours == refresh.publish.window(NOW) and now == NOW
+
+
+def test_a_fault_in_the_currents_leaves_the_rest_of_the_run_alone(
+    tmp_path, responses, monkeypatch, capsys
+):
+    def broken():
+        raise ValueError("tide_currents.bin.gz does not match tide_currents.json")
+
+    monkeypatch.setattr(currents, "Constants", broken)
+    assert refresh.run(tmp_path, fake_get(responses), NOW) == 0
+    assert (tmp_path / "published" / "status.json").exists()
+    assert "currents.json left as it was" in capsys.readouterr().err
