@@ -4,7 +4,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from breamfish import publish
+from breamfish import currents, publish
 from breamfish.sources import cluster_wind, linz_tides, openmeteo
 
 
@@ -93,6 +93,12 @@ def run(data_dir: Path, get, now=None) -> int:
             publish.write_json(published_dir / "wind_fine.json", document)
         else:
             log("wind_fine.json left as it was: no usable run from the cluster")
+    # The tidal currents need no source: they are predicted from constants in the package.
+    # The map goes without them if that fails, and the rest of the run does not.
+    try:
+        currents.publish_into(published_dir, currents.Constants(), hours, now)
+    except (OSError, ValueError, KeyError) as error:
+        log(f"currents.json left as it was: {error}")
     status = publish.build_status(now, sources, optional=("cluster_wind",))
     publish.write_json(published_dir / "status.json", status)
     return 0 if forecast["data"] is not None else 1
