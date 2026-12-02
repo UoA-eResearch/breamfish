@@ -18,6 +18,7 @@ uv run python scripts/build_habitat.py    # rebuild the habitat index (committed
 python3 scripts/fetch_habitat_points.py   # refresh the snapper records the index is tested against (committed)
 uv run python scripts/build_currents.py CONSTANTS.npz ABOUT.json  # rebuild the tidal currents after a tide run (committed; docs/currents.md)
 uv run python scripts/build_boats.py URL  # rebuild the boats layer from the cluster's boats/site.json (committed)
+uv run --env-file .env python scripts/planet_search.py  # what Planet holds of the bay and what the key may download; search only, needs PL_API_KEY in .env
 ```
 
 ## Layout

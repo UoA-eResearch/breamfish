@@ -67,7 +67,7 @@ Shown on the map as its own layer, labelled as on trial. How it is made and chec
 Things to know about these:
 
 - **The site depends on neither.** The counts are committed files; the cluster and the model are needed only to make them again.
-- **Pixels are 10 m.** A boat is seen mostly by its wake. Planet's daily 3 m pictures would be much better; access has been applied for (28 November 2026). The University of Auckland's GeoData Hub (`geodatahub.library.auckland.ac.nz`) lists Northland Regional Council aerial imagery and a Sentinel mosaic, behind University logins; its terms for a public site are unchecked.
+- **Pixels are 10 m.** A boat is seen mostly by its wake. Planet's daily 3 m pictures would be much better; a key arrived on 3 December 2026 and nothing has been ordered yet. The plan allows PlanetScope only, 3,000 km² of downloads a month, each picture about 30 days after it is taken ([boats.md](boats.md); `scripts/planet_search.py` asks what is there; licence terms for a public site unread). The University of Auckland's GeoData Hub (`geodatahub.library.auckland.ac.nz`) lists Northland Regional Council aerial imagery and a Sentinel mosaic, behind University logins; its terms for a public site are unchecked.
 
 ## In use (stage 1, the seabed layers)
 

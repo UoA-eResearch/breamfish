@@ -84,6 +84,27 @@ Review the diff of `web/public/boats/` and commit it.
 
 ## Better pictures
 
-Planet's daily 3 m imagery would show boats at anchor and several times a day's worth of
-passes; access has been applied for (28 November 2026). The count would be run again on it
-by the same steps.
+Planet's PlanetScope imagery has pixels of about 3 m, fine enough to show a boat at
+anchor. A key for Planet's APIs arrived on 3 December 2026; nothing has been ordered yet.
+`scripts/planet_search.py` asks what Planet holds of the bay and what the key may
+download, without using quota:
+
+```bash
+uv run --env-file .env python scripts/planet_search.py   # PL_API_KEY=... in .env, never committed
+```
+
+What it found on 3 December 2026, for the study box:
+
+- The plan is Planet's Education and Research Basic, to 30 November 2028. It allows
+  PlanetScope only. SkySat pictures (0.8 m) exist for the bay but cannot be downloaded.
+- It allows 3,000 km² of downloads a month. The whole study box is about 1,430 km², so
+  the pictures to count have to be chosen, and clipped to where boats are.
+- A picture can be downloaded about 30 days after it is taken.
+- There is a PlanetScope picture on 306 to 361 days of each year since 2018, and one
+  with 20% cloud or less on 140 to 245 of them. Sentinel-2 gave 408 pictures in nine years.
+- The newest 250 clear pictures were all taken between 10:23 and 12:25 New Zealand time.
+  So Planet adds days and detail, not other times of day: dawn, dusk and night are
+  still not in it.
+
+The count would be run again on those pictures by the same steps. Planet's terms for
+showing anything made from them on a public site have not been read yet.
