@@ -212,8 +212,11 @@ def plan_lines(plan: dict) -> list[str]:
     if meta.get("item_types"):
         lines.append("kinds of picture in the plan: " + ", ".join(meta["item_types"]))
     if isinstance(meta.get("union_aoi"), int | float):
-        # Not said anywhere, but the figure matches the area drawn in square metres.
-        lines.append(f"area the plan covers: about {meta['union_aoi'] / 1e6:,.0f} km2")
+        # In km2. The plan read on 3 December 2026 gave 511,207,893, which is the whole
+        # Earth: its area of access was one polygon from pole to pole.
+        area = meta["union_aoi"]
+        where = "the whole world" if area > 5e8 else f"about {area:,.0f} km2"
+        lines.append(f"area the plan covers: {where}")
     tiles = plan.get("scene_tile_quota") or {}
     if tiles.get("enabled") and tiles.get("limit") is not None:
         lines.append(

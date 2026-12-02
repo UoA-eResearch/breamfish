@@ -106,5 +106,13 @@ What it found on 3 December 2026, for the study box:
   So Planet adds days and detail, not other times of day: dawn, dusk and night are
   still not in it.
 
-The count would be run again on those pictures by the same steps. Planet's terms for
-showing anything made from them on a public site have not been read yet.
+The first order was placed on 3 December 2026 with `scripts/planet_order.py`: the pass
+of Sunday 11 January 2026 at 11:52, 98% clear, cut to the part of the box where the
+Sentinel-2 count found most boats (west 174.42, south -36.00, east 174.64, north -35.80,
+about 440 km²). `planet_order.py days` lists the days on which one satellite's clear
+pictures cover that box: 15 between November 2025 and August 2026.
+
+The count would be run again on those pictures by the same steps. Planet's terms, as
+the owner read them on 3 December 2026: under the education and research plan the
+pictures may be shown in a web application such as this one, the original files may not
+be shared, and nothing may be used commercially. So the files stay out of this repo.

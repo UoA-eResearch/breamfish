@@ -83,10 +83,12 @@ def test_the_plan_is_described_without_naming_the_account():
         "runs from 2026-12-01 to 2028-11-30",
         "download quota: 12 km2 used of 3,000 km2, monthly",
         "kinds of picture in the plan: PSScene, REScene",
-        "area the plan covers: about 511 km2",
+        "area the plan covers: the whole world",
         "map tiles of pictures: 0 used of 100,000",
     ]
     assert not any("example.org" in line for line in lines)
+    plan["plan"]["meta"]["union_aoi"] = 1250.0
+    assert "area the plan covers: about 1,250 km2" in planet_search.plan_lines(plan)
     assert planet_search.plan_lines({}) == [
         "unnamed plan (state not given)",
         "download quota: none set",
