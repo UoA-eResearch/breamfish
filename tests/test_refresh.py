@@ -314,3 +314,28 @@ def test_a_fault_in_the_currents_leaves_the_rest_of_the_run_alone(
     assert refresh.run(tmp_path, fake_get(responses), NOW) == 0
     assert (tmp_path / "published" / "status.json").exists()
     assert "currents.json left as it was" in capsys.readouterr().err
+
+
+def test_run_publishes_the_run_of_the_tide_with_the_conditions(tmp_path, responses):
+    assert refresh.run(tmp_path, fake_get(responses), NOW) == 0
+    conditions = read(tmp_path, "conditions.json")
+    places = {place["id"]: place for place in conditions["tide"]["places"]}
+    for zone in conditions["zones"]:
+        assert zone["tide_place"] in places
+        assert len(zone["window"]["boat"]) == 8
+    assert len(places["home_point"]["run"]) == len(conditions["hours"])
+    assert places["home_point"]["rated"] is True
+
+
+def test_without_the_constants_the_conditions_go_out_without_the_run_of_the_tide(
+    tmp_path, responses, monkeypatch, capsys
+):
+    def broken():
+        raise ValueError("tide_currents.bin.gz does not match tide_currents.json")
+
+    monkeypatch.setattr(currents, "Constants", broken)
+    assert refresh.run(tmp_path, fake_get(responses), NOW) == 0
+    conditions = read(tmp_path, "conditions.json")
+    assert conditions["tide"]["places"] == []
+    assert conditions["zones"][0]["window"]["boat"][0]["kind"] in ("good", "fair", "poor")
+    assert "the run of the tide left out" in capsys.readouterr().err

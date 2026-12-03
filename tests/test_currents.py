@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from breamfish import currents, harmonic, publish
+from breamfish import config, currents, harmonic, publish
 
 NOW = datetime(2026, 11, 29, 1, 30, tzinfo=UTC)
 
@@ -86,6 +86,73 @@ def test_old_days_go_and_yesterday_stays(tmp_path):
     assert dates[0] == "2026-11-30"  # the day before the last window's first day
 
 
+def write_with_peaks(tmp_path):
+    """The same lattice as a file of schema 2: a row of usual peaks follows the constants."""
+    meta_path, data_path = write(tmp_path)
+    meta = json.loads(meta_path.read_text()) | {"schema": 2}
+    meta["places"] = [
+        {
+            "id": "here",
+            "name": "Here",
+            "lat": -35.8,
+            "lon": 174.5,
+            "point": 1,
+            "usual_peak_m_s": 0.6,
+            "flood_deg": 90,
+        }
+    ]
+    meta["usual_peak"] = "how it is worked out"
+    values = [0] * 3 + [5000] * 3 + [0] * 3 + [1000] * 3 + [0] * 3 + [0] * 3 + [4000, 6000, 8000]
+    meta_path.write_text(json.dumps(meta))
+    data_path.write_bytes(gzip.compress(bytes([0b11010000]) + array("h", values).tobytes()))
+    return meta_path, data_path
+
+
+def test_a_newer_file_holds_each_points_usual_peak(tmp_path):
+    made = currents.Constants(*write_with_peaks(tmp_path))
+    assert made.usual_peak == pytest.approx(
+        [0.4 * 3600 / 1852, 0.6 * 3600 / 1852, 0.8 * 3600 / 1852]
+    )
+    # The constants before it are read as they were.
+    assert made.at(NOW) == currents.Constants(*write(tmp_path)).at(NOW)
+
+
+def test_an_older_file_has_no_usual_peak(tmp_path):
+    assert currents.Constants(*write(tmp_path)).usual_peak is None
+
+
+def test_a_newer_file_without_its_peaks_is_refused(tmp_path):
+    meta_path, data_path = write(tmp_path)
+    meta_path.write_text(json.dumps(json.loads(meta_path.read_text()) | {"schema": 2}))
+    with pytest.raises(ValueError, match="does not match"):
+        currents.Constants(meta_path, data_path)
+
+
+def test_a_series_at_a_few_points_is_what_the_whole_lattice_gives(tmp_path):
+    made = currents.Constants(*write_with_peaks(tmp_path))
+    times = [NOW, NOW + timedelta(minutes=15), NOW + timedelta(hours=7)]
+    first, last = made.series([0, 2], times)
+    for n, t in enumerate(times):
+        u, v = made.at(t)
+        assert first[n] == pytest.approx((u[0], v[0]))
+        assert last[n] == pytest.approx((u[2], v[2]))
+
+
+def test_the_index_carries_the_places_and_the_rule_for_the_methods_page(tmp_path):
+    published = tmp_path / "published"
+    published.mkdir()
+    made = currents.Constants(*write_with_peaks(tmp_path))
+    index = currents.publish_into(published, made, publish.window(NOW), NOW)
+    assert index["places"][0]["id"] == "here"
+    assert index["tide_run"] == config.TIDE_RUN
+    assert index["usual_peak"] == "how it is worked out"
+    # An older file has none of them, and the index says nothing.
+    older = currents.publish_into(
+        published, currents.Constants(*write(tmp_path)), publish.window(NOW), NOW
+    )
+    assert "places" not in older and "tide_run" not in older
+
+
 def test_too_fast_a_current_is_held_at_the_largest_that_fits():
     assert list(decode(currents.packed([[9.0, -9.0, 0.0125 * 3]]))) == [127, -127, 2]
 
@@ -94,6 +161,9 @@ def test_the_committed_constants_load_and_are_sane():
     made = currents.Constants()
     assert set(made.meta["constituents"]) <= set(harmonic.NAMES)
     assert "M2" in made.meta["constituents"]
+    # The usual peak is an ordinary tide's fastest: under the fastest of a spring tide.
+    assert len(made.usual_peak) == made.meta["points"]
+    assert 1.5 < max(made.usual_peak) < 3.0 and min(made.usual_peak) >= 0
     fastest = 0.0
     # A spring tide and its ebb, hour by hour.
     for hour in range(13):

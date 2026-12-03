@@ -112,6 +112,8 @@ MARINE_FIELDS = [
 SUN_LAT, SUN_LON = -35.90, 174.55
 
 # lat/lon is the map marker; weather and marine are the points asked of Open-Meteo.
+# tide_place is the named place of the tide model (tide_currents.json) whose current
+# stands for the zone's run of the tide.
 # A sector (a, b) is the range of directions the wind blows FROM, in degrees, clockwise
 # from a to b. It may wrap through north, as 300..60 does. None means no such sector.
 ZONES = [
@@ -125,6 +127,7 @@ ZONES = [
         "offshore_from": (300, 60),
         "onshore_from": (60, 160),
         "ebb_hazard": True,
+        "tide_place": "home_point",
     },
     {
         "id": "inner",
@@ -136,6 +139,7 @@ ZONES = [
         "offshore_from": (190, 330),
         "onshore_from": (20, 140),
         "ebb_hazard": False,
+        "tide_place": "bream_bay",
     },
     {
         "id": "outer",
@@ -147,6 +151,7 @@ ZONES = [
         "offshore_from": None,
         "onshore_from": None,
         "ebb_hazard": False,
+        "tide_place": "outer_bay",
     },
 ]
 
@@ -177,9 +182,35 @@ MODIFIERS = {
     "offshore_wind_kn": 8,  # kayak: wind blowing off the land at this speed or more
     "onshore_wind_kn": 15,  # shore: wind blowing onto the beach at this speed or more
     "ebb_rate_m_per_h": -0.25,  # boat and kayak: tide falling this fast or faster...
+    "ebb_share": 0.5,  # ...or the modelled ebb at this share of its usual peak or more...
     "ebb_wind_kn": 12,  # ...against an onshore wind of this speed or more...
     "ebb_wave_m": 1.0,  # ...or against waves this high or higher
 }
+
+# --- The run of the tide ------------------------------------------------------------
+
+# How the tidal current at a place is put into classes (tiderun.py). A place's usual
+# peak is the ordinary fastest current of a tide there, kept with the model's constants.
+TIDE_RUN = {
+    # Slack: under this share of the usual peak. The site owner's rule of 3 December
+    # 2026, from fishing here: "under about a quarter of the place's usual peak".
+    "slack_share": 0.25,
+    # Running: at this share or more; between the two the tide is moving. Chosen here.
+    "running_share": 0.5,
+    # A place whose usual peak is under this, in knots (about 0.1 m/s), is not rated:
+    # there the wind often moves the water more than the tide does (docs/currents.md).
+    # Chosen here.
+    "min_peak_kn": 0.2,
+    # An hour's current is the average of these moments either side of it, in minutes:
+    # the half hour before and after, looked at each quarter of an hour. So an hour
+    # that holds the turn of the tide comes out slack, though slack water is short.
+    "near_minutes": (-22.5, -7.5, 7.5, 22.5),
+}
+
+# What the range of a tide is called. Chosen here from LINZ's predictions for Marsden
+# Point for 2026 (1,409 tides, 1.0 to 2.6 m from high to low): 31% of them are 2.0 m or
+# more and 26% are 1.5 m or less. These are not LINZ's mean spring and neap ranges.
+TIDE_RANGE = {"springs_m": 2.0, "neaps_m": 1.5}
 
 # --- Habitat index ------------------------------------------------------------------
 

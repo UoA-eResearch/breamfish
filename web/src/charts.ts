@@ -1,9 +1,10 @@
-// The four small charts for one zone and one local day: wind, waves, rain, tide.
-// They share one time axis and one cursor; each has its own y axis and unit.
+// The small charts for one zone and one local day: wind, waves, rain, tide, and the run
+// of the tide where it is rated. They share one time axis and one cursor; each has its
+// own y axis and unit.
 
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
-import type { Conditions, Series, Zone } from "./data";
+import type { Conditions, Series, TidePlace, Zone } from "./data";
 import { fmtHour, fmtTime, localParts, TZ, type Day } from "./time";
 
 interface Theme {
@@ -58,7 +59,17 @@ interface ChartSpec {
   /** Extra room above the tallest value, as a fraction, for labels drawn in the plot. */
   headroom: number;
   decimals: number;
+  /** A chart of values either side of nought: the axis reaches as far down as up. */
+  signed?: boolean;
+  /** Drawn under the lines. */
+  under?: (u: uPlot) => void;
   draw?: (u: uPlot) => void;
+}
+
+/** The run of the tide to chart: a rated place, and the share of its usual peak under which it is slack. */
+export interface RunChart {
+  place: TidePlace;
+  slackShare: number;
 }
 
 const HEIGHT = 128;
@@ -71,6 +82,7 @@ export function drawCharts(
   day: Day,
   times: number[],
   now: number,
+  run: RunChart | null,
   onHover: (index: number | null) => void,
 ): ChartSet {
   const theme = readTheme();
@@ -201,6 +213,33 @@ export function drawCharts(
     ctx.restore();
   };
 
+  // The band of slack water either side of nought, and which way is which.
+  const slackBand = (u: uPlot) => {
+    if (!run) return;
+    const { ctx, bbox } = u;
+    const limit = run.slackShare * run.place.usual_peak_kn;
+    const top = u.valToPos(limit, "y", true);
+    const bottom = u.valToPos(-limit, "y", true);
+    ctx.save();
+    ctx.fillStyle = theme.shade;
+    ctx.fillRect(bbox.left, top, bbox.width, bottom - top);
+    ctx.restore();
+  };
+  const runLabels = (u: uPlot) => {
+    const { ctx, bbox } = u;
+    ctx.save();
+    ctx.font = `${11 * dpr}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    label(ctx, "Flood", bbox.left + 4 * dpr, bbox.top + 3 * dpr);
+    ctx.textBaseline = "bottom";
+    label(ctx, "Ebb", bbox.left + 4 * dpr, bbox.top + bbox.height - 3 * dpr);
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    label(ctx, "Slack", bbox.left + bbox.width - 4 * dpr, u.valToPos(0, "y", true));
+    ctx.restore();
+  };
+
   const specs: ChartSpec[] = [
     {
       title: "Wind",
@@ -246,6 +285,20 @@ export function drawCharts(
       draw: tideEvents,
     },
   ];
+  if (run) {
+    const name = run.place.name;
+    specs.push({
+      title: "Tide run",
+      unit: `knots, ${name.charAt(0).toLowerCase()}${name.slice(1)} · on trial`,
+      minTop: run.place.usual_peak_kn,
+      headroom: 0.15,
+      decimals: 1,
+      signed: true,
+      series: [{ label: "Tide run", values: run.place.along_kn, color: theme.tide }],
+      under: slackBand,
+      draw: runLabels,
+    });
+  }
 
   const plots: uPlot[] = [];
   const width = () => Math.max(240, host.clientWidth);
@@ -281,9 +334,10 @@ export function drawCharts(
       scales: {
         x: { time: true, range: [startSec, endSec] },
         y: {
-          range: (_u, _min, max) => {
-            const top = Math.max(spec.minTop, (max ?? 0) * (1 + spec.headroom));
-            return [0, Math.ceil(top * 2) / 2];
+          range: (_u, min, max) => {
+            const reach = spec.signed ? Math.max(Math.abs(min ?? 0), Math.abs(max ?? 0)) : (max ?? 0);
+            const top = Math.ceil(Math.max(spec.minTop, reach * (1 + spec.headroom)) * 2) / 2;
+            return [spec.signed ? -top : 0, top];
           },
         },
       },
@@ -304,7 +358,8 @@ export function drawCharts(
           space: 30,
           ticks: { show: false },
           grid: { stroke: theme.grid, width: 1 },
-          values: (_u, splits) => splits.map((v) => v.toFixed(spec.decimals)),
+          // Either side of nought it is a speed both ways, so the sign is left off.
+          values: (_u, splits) => splits.map((v) => Math.abs(v).toFixed(spec.decimals)),
         },
       ],
       series: [
@@ -322,7 +377,7 @@ export function drawCharts(
         ),
       ],
       hooks: {
-        drawClear: [shadeNight],
+        drawClear: [shadeNight, ...(spec.under ? [spec.under] : [])],
         draw: [nowLine, ...(spec.draw ? [spec.draw] : [])],
         setCursor: [
           (u) => {
