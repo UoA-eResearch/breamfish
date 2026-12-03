@@ -258,9 +258,12 @@ export class BayMap {
   /** Shaded relief over the water, where the depth was measured. */
   private relief = stored("relief") !== "off";
   private reliefLayers: string[] = [];
-  /** A satellite picture of one day, on trial. On until switched off. */
+  /**
+   * A satellite picture of one day, on trial. Off until asked for: it covers the water's
+   * colouring inside its edges, and it is smaller than the map.
+   */
   private imagery: ImageryManifest | null = null;
-  private picture = stored("imagery") !== "off";
+  private picture = stored("imagery") === "on";
   /** The basemap layer the picture is put under: its first label. */
   private labels: string | undefined;
   /** Planet's credit, on the map for as long as the picture is: its terms ask for that. */
@@ -517,7 +520,7 @@ export class BayMap {
    * read from an archive on this site like the relief. It is drawn over the basemap's
    * land and water and under its names, so it also covers whatever colours the water;
    * the depth contours are lifted over it while it shows. Added the first time it is
-   * shown, so nobody who has switched it off fetches any of it.
+   * asked for, so nobody who leaves it off fetches any of it.
    */
   private showPicture(): void {
     const map = this.map;

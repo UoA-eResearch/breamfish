@@ -71,7 +71,7 @@ Things to know about these:
 
 ## On trial: the satellite picture
 
-Shown on the map as its own layer, on to begin with, labelled as on trial. How it is made and what it cannot tell you: [imagery.md](imagery.md).
+Shown on the map as its own layer, off until asked for, labelled as on trial. How it is made and what it cannot tell you: [imagery.md](imagery.md).
 
 | Source | Used for | Access | Licence and attribution |
 |---|---|---|---|
@@ -79,7 +79,7 @@ Shown on the map as its own layer, on to begin with, labelled as on trial. How i
 
 Things to know about it:
 
-- **Only what is made from the pictures is here.** `web/public/tiles/imagery.pmtiles` (2.3 MB) and its manifest are committed; Planet's files are not, and must not be.
+- **Only what is made from the pictures is here.** `web/public/tiles/imagery.pmtiles` (6.6 MB) and its manifest are committed; Planet's files are not, and must not be.
 - **The credit's wording and what may be published are the owner's reading of the plan's own terms** (3 December 2026), which are behind a login: publication here is of the kind they allow, and section 5 gives the two lines above. [imagery.md](imagery.md) has it in full.
 - **The site does not depend on Planet.** The tiles are static files on this site. The browser never calls Planet.
 - **Nothing is worked out from the picture.** It is shown, and that is all.

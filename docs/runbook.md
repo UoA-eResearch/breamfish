@@ -135,7 +135,7 @@ The satellite picture is a third hand-run build, from an order fetched with `scr
 uv run python scripts/build_imagery.py data/planet/raw/ORDER/PSScene    # writes web/public/tiles/imagery.pmtiles and web/public/imagery/manifest.json
 ```
 
-It prints the size of the archive, 2.3 MB as committed. Never commit anything under `data/planet/`. See [imagery.md](imagery.md).
+It prints the size of the archive, 6.6 MB as committed. Never commit anything under `data/planet/`. See [imagery.md](imagery.md).
 
 The habitat index is built from the seabed grids and the species file, so rebuild it after either changes. It needs no key, no network and no extra libraries:
 

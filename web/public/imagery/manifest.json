@@ -17,11 +17,11 @@
  "pixel_m": 3.0,
  "archive": {
   "url": "/tiles/imagery.pmtiles",
-  "version": "c2c747479a02",
-  "tiles": 711,
-  "bytes": 2251764,
+  "version": "7b6ee42996bc",
+  "tiles": 2597,
+  "bytes": 6620558,
   "min_zoom": 9,
-  "max_zoom": 15,
+  "max_zoom": 16,
   "tile_px": 256,
   "format": "webp",
   "quality": 80
@@ -56,7 +56,7 @@
   },
   "km2": 441.1,
   "water_km2": 317.5,
-  "pixel_m_at_top_zoom": 3.87,
+  "pixel_m_at_top_zoom": 1.93,
   "joins": [
    {
     "scene": "20260110_225226_97_2506",

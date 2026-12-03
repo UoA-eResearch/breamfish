@@ -23,12 +23,13 @@ def pixel_m(zoom: int, latitude: float) -> float:
 
 
 def finest_zoom(source_m: float, latitude: float) -> int:
-    """The closest zoom whose pixels are no finer than the picture's own.
+    """The first zoom whose pixels are no coarser than the picture's own.
 
-    One zoom further in would draw four pixels where the satellite saw one or two.
+    One zoom short of it throws away some of what the satellite saw; one zoom past it
+    adds nothing but bytes.
     """
     zoom = 0
-    while pixel_m(zoom + 1, latitude) >= source_m:
+    while pixel_m(zoom, latitude) > source_m:
         zoom += 1
     return zoom
 
