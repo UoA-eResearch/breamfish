@@ -1,6 +1,7 @@
 // The map: a self-hosted OpenStreetMap basemap of the bay, the snapper habitat
 // index, the seabed layers (depth, how sure the depth is, bottom type, rough
-// ground, contours), boats seen from space, shaded relief where the depth was measured, the forecast
+// ground, contours), boats seen from space, shaded relief where the depth was measured, a satellite
+// picture of one day, the forecast
 // wind drawn moving, the no-take marine reserve, boat ramps, and one tappable
 // marker per forecast zone.
 
@@ -13,7 +14,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { Protocol } from "pmtiles";
 import { comfortClass } from "./comfort";
-import { loadJson, type BoatGroup, type BoatsManifest, type ReliefArchive, type SeabedManifest, type Season, type Style, type VectorField } from "./data";
+import { loadJson, type BoatGroup, type BoatsManifest, type ImageryManifest, type ReliefArchive, type SeabedManifest, type Season, type Style, type VectorField } from "./data";
 import { compass } from "./comfort";
 import type { Currents } from "./currents";
 import { CURRENT_LOOK, FlowLayer, type FlowLook, WIND_LOOK } from "./flow";
@@ -21,6 +22,7 @@ import { Habitat, type HabitatPoint } from "./habitat";
 import type { Rgba } from "./paint";
 import { BOTTOM_COLOUR, DEPTH_BANDS, Seabed, type Overlay, type SeabedPoint } from "./seabed";
 import { store, stored } from "./storage";
+import { fmtDate, fmtTime } from "./time";
 
 /** The study area: Bream Head to Bream Tail, out to the Hen and Chickens. */
 const BAY: [[number, number], [number, number]] = [
@@ -55,6 +57,11 @@ function basemapLayers(flavor: "light" | "dark"): maplibregl.LayerSpecification[
   const rest = all.map((layer) => (layer === water ? inland : layer)) as maplibregl.LayerSpecification[];
   rest.splice(land, 0, sea as maplibregl.LayerSpecification);
   return rest;
+}
+
+/** The first of the basemap's own names and labels: the satellite picture goes just under it. */
+function firstLabel(all: maplibregl.LayerSpecification[]): string | undefined {
+  return all.find((layer) => layer.type === "symbol")?.id;
 }
 
 type OverlayChoice = Overlay | "snapper" | "boats" | "none";
@@ -251,6 +258,13 @@ export class BayMap {
   /** Shaded relief over the water, where the depth was measured. */
   private relief = stored("relief") !== "off";
   private reliefLayers: string[] = [];
+  /** A satellite picture of one day, on trial. Off until asked for. */
+  private imagery: ImageryManifest | null = null;
+  private picture = stored("imagery") === "on";
+  /** The basemap layer the picture is put under: its first label. */
+  private labels: string | undefined;
+  /** Planet's credit, on the map for as long as the picture is: its terms ask for that. */
+  private pictureCredit: HTMLElement | null = null;
   /** Which picture each painted source is showing now, by source id. */
   private showing = new Map<string, string>();
   private renderControl: () => void = () => {};
@@ -268,6 +282,8 @@ export class BayMap {
     maplibregl.addProtocol(TILE_SCHEME, (request) => this.paintTile(request.url));
     const flavor = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
     const origin = window.location.origin;
+    const basemap = basemapLayers(flavor);
+    this.labels = firstLabel(basemap);
 
     this.map = new maplibregl.Map({
       container,
@@ -294,7 +310,7 @@ export class BayMap {
               '<a href="https://www.doc.govt.nz" target="_blank" rel="noopener">DOC</a>',
           },
         },
-        layers: basemapLayers(flavor),
+        layers: basemap,
       },
     });
 
@@ -413,6 +429,13 @@ export class BayMap {
       // Everything else works without it.
       console.error(error);
     }
+    try {
+      const imagery = await loadJson<ImageryManifest>("/imagery/manifest.json");
+      if (imagery.schema === 1) this.imagery = imagery;
+    } catch (error) {
+      // Everything else works without it.
+      console.error(error);
+    }
     if (!this.habitat && this.overlay === "snapper") this.overlay = "depth";
     if (!this.boats && this.overlay === "boats") this.overlay = "depth";
     if (!this.seabed.hasRoughGround && this.overlay === "rough") this.overlay = "depth";
@@ -489,6 +512,43 @@ export class BayMap {
     }
   }
 
+  /**
+   * The satellite picture: a photograph of land and water made by scripts/build_imagery.py,
+   * read from an archive on this site like the relief. It is drawn over the basemap's
+   * land and water and under its names, so it also covers whatever colours the water;
+   * the depth contours are lifted over it while it shows. Added the first time it is
+   * asked for, so nobody who leaves it off fetches any of it.
+   */
+  private showPicture(): void {
+    const map = this.map;
+    const imagery = this.imagery;
+    if (!imagery) return;
+    if (this.picture && !map.getLayer("imagery")) {
+      const link = el("a", imagery.credit);
+      link.href = imagery.credit_url;
+      link.target = "_blank";
+      link.rel = "noopener";
+      map.addSource("imagery", {
+        type: "raster",
+        url: `pmtiles://${window.location.origin}${imagery.archive.url}?v=${imagery.archive.version}`,
+        tileSize: imagery.archive.tile_px,
+      });
+      map.addLayer({ id: "imagery", type: "raster", source: "imagery", paint: { "raster-fade-duration": 0 } }, this.labels);
+      // On the picture, always in view: the map's own list of credits folds away.
+      const mark = el("div", "", "maplibregl-ctrl map-credit");
+      mark.append(link);
+      map.addControl({ onAdd: () => mark, onRemove: () => mark.remove() }, "bottom-left");
+      this.pictureCredit = mark;
+    }
+    if (!map.getLayer("imagery")) return;
+    map.setLayoutProperty("imagery", "visibility", this.picture ? "visible" : "none");
+    if (this.pictureCredit) this.pictureCredit.hidden = !this.picture;
+    // Over the picture while it shows; back under the land, which trims them, when it does not.
+    for (const id of ["contours", "contours-label"]) {
+      if (map.getLayer(id)) map.moveLayer(id, this.picture ? this.labels : this.underLand);
+    }
+  }
+
   /** Show the chosen layer, adding it to the map the first time it is asked for. */
   private showSeabed(): void {
     const map = this.map;
@@ -514,6 +574,7 @@ export class BayMap {
     for (const id of this.reliefLayers) {
       map.setLayoutProperty(id, "visibility", this.relief ? "visible" : "none");
     }
+    this.showPicture();
   }
 
   /**
@@ -698,6 +759,20 @@ export class BayMap {
     const currentKey = el("ul", "", "layers-key layers-wind");
     const currentNote = el("p", "", "layers-note");
     const reliefNote = el("p", manifest.relief?.note ?? "", "layers-note");
+    const pictureNote = el("p", "", "layers-note");
+    const imagery = this.imagery;
+    if (imagery) {
+      const taken = Date.parse(imagery.taken);
+      const credit = el("a", imagery.credit);
+      credit.href = imagery.credit_url;
+      credit.target = "_blank";
+      credit.rel = "noopener";
+      pictureNote.append(
+        `${imagery.on_trial ? "On trial. " : ""}Taken from space on ${fmtDate(taken)} at ${fmtTime(taken)}, ${imagery.pixel_m} m to a pixel. ${imagery.note} It covers the colouring of the water while it is on. `,
+        credit,
+        ".",
+      );
+    }
 
     const swatch = (name: string, label: string) => {
       const item = el("li", label);
@@ -821,6 +896,7 @@ export class BayMap {
       }
 
       reliefNote.hidden = !this.relief;
+      pictureNote.hidden = !this.picture;
       windKey.replaceChildren();
       windKey.hidden = !this.wind || !this.flow.available;
       windNote.hidden = !this.wind;
@@ -902,6 +978,18 @@ export class BayMap {
     const shadingRow = el("label", "", "layers-contours");
     shadingRow.append(shading, "Seabed relief");
 
+    const photo = el("input");
+    photo.type = "checkbox";
+    photo.checked = this.picture;
+    photo.addEventListener("change", () => {
+      this.picture = photo.checked;
+      store("imagery", photo.checked ? "on" : "off");
+      this.showPicture();
+      render();
+    });
+    const photoRow = el("label", "", "layers-contours");
+    photoRow.append(photo, `${imagery?.label ?? "Satellite picture"}${imagery?.on_trial ? " (on trial)" : ""}`);
+
     const wind = el("input");
     wind.type = "checkbox";
     wind.checked = this.wind;
@@ -939,6 +1027,7 @@ export class BayMap {
 
     box.append(summary, choices, seasons, groups, linesRow, key, note);
     if (this.reliefLayers.length) box.append(shadingRow, reliefNote);
+    if (imagery) box.append(photoRow, pictureNote);
     box.append(windRow, windKey, windNote, tideRow, currentKey, currentNote);
     this.renderControl = render;
     render();

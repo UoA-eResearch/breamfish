@@ -164,43 +164,61 @@ def write_archive(path: Path, levels: dict, bounds, attribution: str) -> dict:
     order, and nothing in the file depends on the clock, so the same tiles give the
     same bytes.
     """
-    from pmtiles.tile import Compression, TileType, zxy_to_tileid
-    from pmtiles.writer import Writer
-
-    encoded = []
+    encoded = {}
     for zoom, tiles in levels.items():
         for (x, y), tile in tiles.items():
             data = png(tile)
             if data is not None:
-                encoded.append((zxy_to_tileid(zoom, x, y), data))
-    encoded.sort()
+                encoded[(zoom, x, y)] = data
     if not encoded:
         raise ValueError(f"no tile has any shade in it: nothing to write to {path.name}")
+    return write_encoded(path, encoded, min(levels), max(levels), bounds, attribution, "png")
+
+
+def write_encoded(
+    path: Path,
+    encoded: dict,
+    min_zoom: int,
+    max_zoom: int,
+    bounds,
+    attribution: str,
+    image: str,
+    kind: str = "overlay",
+) -> dict:
+    """Write tiles that are already image files, {(zoom, x, y): bytes}, as one archive.
+
+    image is "png" or "webp". The same tiles give the same bytes.
+    """
+    from pmtiles.tile import Compression, TileType, zxy_to_tileid
+    from pmtiles.writer import Writer
+
+    tile_type = {"png": TileType.PNG, "webp": TileType.WEBP}[image]
+    ordered = sorted((zxy_to_tileid(*key), data) for key, data in encoded.items())
     west, south, east, north = bounds
     buffer = io.BytesIO()
     writer = Writer(buffer)
-    for tile_id, data in encoded:
+    for tile_id, data in ordered:
         writer.write_tile(tile_id, data)
     writer.finalize(
         {
-            "tile_type": TileType.PNG,
+            "tile_type": tile_type,
             "tile_compression": Compression.NONE,
-            "min_zoom": min(levels),
-            "max_zoom": max(levels),
+            "min_zoom": min_zoom,
+            "max_zoom": max_zoom,
             "min_lon_e7": round(west * 1e7),
             "min_lat_e7": round(south * 1e7),
             "max_lon_e7": round(east * 1e7),
             "max_lat_e7": round(north * 1e7),
-            "center_zoom": min(levels),
+            "center_zoom": min_zoom,
         },
-        {"attribution": attribution, "type": "overlay", "format": "png"},
+        {"attribution": attribution, "type": kind, "format": image},
     )
     data = buffer.getvalue()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
     return {
-        "tiles": len(encoded),
+        "tiles": len(ordered),
         "bytes": len(data),
-        "min_zoom": min(levels),
-        "max_zoom": max(levels),
+        "min_zoom": min_zoom,
+        "max_zoom": max_zoom,
     }

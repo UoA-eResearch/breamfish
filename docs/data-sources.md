@@ -69,6 +69,21 @@ Things to know about these:
 - **The site depends on neither.** The counts are committed files; the cluster and the model are needed only to make them again.
 - **Pixels are 10 m.** A boat is seen mostly by its wake. Planet's daily 3 m pictures would be much better; a key arrived on 3 December 2026 and one day has been ordered. The plan allows PlanetScope only, 3,000 km² of downloads a month, each picture about 30 days after it is taken ([boats.md](boats.md); `scripts/planet_search.py` asks what is there, `scripts/planet_order.py` orders and fetches). The owner read the plan's terms on 3 December 2026: things made from the pictures (map tiles, counts) may be published in an application like this one, the files as ordered may not be handed on unaltered, and nothing may be used commercially. So the ordered files are never committed; what is made from them may be. The University of Auckland's GeoData Hub (`geodatahub.library.auckland.ac.nz`) lists Northland Regional Council aerial imagery and a Sentinel mosaic, behind University logins; its terms for a public site are unchecked.
 
+## On trial: the satellite picture
+
+Shown on the map as its own layer, off until asked for, labelled as on trial. How it is made and what it cannot tell you: [imagery.md](imagery.md).
+
+| Source | Used for | Access | Licence and attribution |
+|---|---|---|---|
+| [PlanetScope](https://www.planet.com) surface reflectance, 3 m, eight bands: the three pictures of the pass of 10 January 2026 at 22:52 UTC (11 January, 11:52 New Zealand time), clipped to 174.42° to 174.64° east, 36.00° to 35.80° south | A natural-colour picture of the harbour entrance and the northern bay, as map tiles | Ordered and fetched once with `scripts/planet_order.py` (needs `PL_API_KEY`), into `data/planet/raw/`, never committed. `scripts/build_imagery.py` makes the tiles from them and needs no key | Planet Education and Research Program, non-commercial. Credit on the map while the layer is on: "Imagery © 2026 Planet Labs". Cited in About: "Planet Team (2026). Planet Application Program Interface: In Space for Life on Earth. San Francisco, CA. https://api.planet.com." |
+
+Things to know about it:
+
+- **Only what is made from the pictures is here.** `web/public/tiles/imagery.pmtiles` (2.3 MB) and its manifest are committed; Planet's files are not, and must not be.
+- **The credit's wording and what may be published are the owner's reading of the plan's own terms** (3 December 2026), which are behind a login: publication here is of the kind they allow, and section 5 gives the two lines above. [imagery.md](imagery.md) has it in full.
+- **The site does not depend on Planet.** The tiles are static files on this site. The browser never calls Planet.
+- **Nothing is worked out from the picture.** It is shown, and that is all.
+
 ## In use (stage 1, the seabed layers)
 
 These are fetched once by `scripts/build_seabed.py` on a development machine, not by the server. The grids built from them are committed under `web/public/seabed/`. Method and datum handling are in [seabed.md](seabed.md); the numbers for the committed build are in [seabed-report.md](seabed-report.md). All were fetched on 26 November 2026.

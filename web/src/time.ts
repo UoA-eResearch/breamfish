@@ -29,6 +29,9 @@ export function localParts(ms: number): { date: string; hour: number } {
 export const fmtTime = (ms: number): string => timeFormat.format(ms).replace(/\s/g, " ");
 export const fmtHour = (ms: number): string => hourFormat.format(ms).replace(/\s/g, " ");
 export const fmtDay = (ms: number): string => dayFormat.format(ms).replace(",", "");
+const dateFormat = new Intl.DateTimeFormat("en-NZ", { timeZone: TZ, day: "numeric", month: "long", year: "numeric" });
+/** A day with its year, for something that happened once: "11 January 2026". */
+export const fmtDate = (ms: number): string => dateFormat.format(ms);
 export const fmtWeekday = (ms: number): string => weekdayFormat.format(ms);
 
 /** One local calendar day of the forecast window. */
