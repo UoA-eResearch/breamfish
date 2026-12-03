@@ -20,6 +20,7 @@ uv run python scripts/build_currents.py CONSTANTS.npz ABOUT.json  # rebuild the 
 uv run python scripts/build_boats.py URL  # rebuild the boats layer from the cluster's boats/site.json (committed)
 uv run --env-file .env python scripts/planet_search.py  # what Planet holds of the bay and what the key may download; search only, needs PL_API_KEY in .env
 uv run --env-file .env python scripts/planet_order.py days  # usable PlanetScope days; `order --day D` shows an order, `--place` places it (uses quota), `fetch ID` downloads to data/planet/raw/
+uv run python scripts/planet_boats.py scan ORDER_DIR OUT_DIR  # trial boat count on one day's PlanetScope pictures; OUT_DIR under data/planet/ (docs/boats.md)
 ```
 
 ## Layout

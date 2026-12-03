@@ -129,9 +129,234 @@ on 3 December 2026, and not yet counted by anything:
 Planet had charged no quota for the order when it was fetched; how an order is charged
 is still to be seen.
 
-The count would be run again on those pictures by the same steps. Planet's terms, as
+The pictures have since been counted, as a trial: see the next section. Planet's terms, as
 the owner read them on 3 December 2026: under the education and research plan, things
 made from the pictures (map tiles, counts) may be published in an application such as
 this one; the files as ordered may not be handed on unaltered; and nothing may be used
 commercially. So the ordered files stay out of this repo, and what is made from them
 may go in.
+
+## Counting boats in the 3 m pictures: a trial on one day
+
+The question: does the count, changed for 3 m pixels, find boats at rest as well as
+boats under way? On the one day ordered, it does. This is a trial with a written result.
+The map layer is unchanged, and still made from Sentinel-2 alone.
+
+`scripts/planet_boats.py` is the trial. It ran on the three pictures of Sunday
+11 January 2026, 11:52 New Zealand time, on 3 December 2026:
+
+```bash
+uv run python scripts/planet_boats.py scan data/planet/raw/<order>/PSScene data/planet/boats/2026-01-11
+uv run python scripts/planet_boats.py compare data/planet/boats/2026-01-11
+uv run python scripts/planet_boats.py tide data/cache/linz_marsden_point_2026.csv 2026-01-10T22:52:29Z
+```
+
+What it writes (every candidate with its measurements, and a small picture of each)
+stays under `data/planet/`, which git ignores. The numbers below are from that run.
+
+### What changed from the Sentinel-2 count
+
+| Step | Sentinel-2, 10 m | PlanetScope, 3 m |
+|---|---|---|
+| Water | the scene's own classification | near-infrared under 0.06; anything brighter and larger than 3,600 m² is land. Planet gives a cloud mask but no map of water |
+| Shore | 200 m from anything not water | 30 m: a mixed pixel is 3 m wide, and boats moor and anchor close in |
+| Spots | brighter in near-infrared than the whole scene's water, by one figure | brighter than the water within about 100 m, by 6 times that water's own variation and never less than 0.02. Glint and slicks change the water from one part of a picture to the next, and the pictures of a pass differ in brightness |
+| Pictures of the pass | one scene | three, overlapping. A place belongs to the first picture that covers it, so a boat is counted once |
+| Judge | a vision model on the cluster's GPU, then five checks | four rules on size, place and colour, on this Mac. No vision model, and the ordered files did not leave this machine |
+| At rest or under way | not told apart | a wake at least 30 m long and three times its width, or a spot that sits in a different place in bands taken a moment apart, is under way |
+
+A vision model was needed at 10 m because a boat there is a pixel or two, and only what
+surrounds it says what it is. At 3 m a boat has a size, a shape and a colour, and plain
+rules were enough for a trial. They are in `judge()`, each with what it is for:
+
+- **small**: under 3 pixels. Nothing was this small.
+- **shore**: the middle of the spot is within 30 m of land.
+- **ground**: the spot stands out no more in the visible bands than in near-infrared.
+  Rock, sand, shell banks and plants are like that, and so is the plainest sun glint;
+  white paint and white water stand out more in the visible.
+- **glint**: dim, barely whiter than that, and with no small bright middle: sunlight
+  off the rougher water along the edge of a slick.
+
+The eight bands of a PlanetScope picture are taken a moment apart, so a moving boat is
+strung out in colours along its track, green ahead of red and blue. The order was
+measured from the boats with wakes in these pictures, not read from Planet. A boat on
+a mooring moved under 2.5 m between the first band and the last; boats with wakes moved
+3.5 to 42 m.
+
+The Sentinel-2 count's checks for cloud and for rough sea had nothing to act on: the
+day was cloudless and calm. Its check for fixed things needs many days. None of the
+three has been tried at 3 m.
+
+### What it found
+
+223 candidates. 164 kept as boats: **117 at rest and 47 under way**. 59 dropped: 41 as
+ground, 11 as glint and 7 at the shore. Three of the 59 were boats (below).
+
+### The hand check
+
+Every one of the 223 was judged by eye from its picture, 192 m across. This was done by
+Claude, the AI assistant that built the trial, not by a person. With 223 candidates
+there was no need to sample. "Certain" means a hull-sized bright spot like its
+neighbours on a mooring, or a wake. "Likely" is a small dim spot that could be a dinghy
+or a mooring buoy.
+
+The rules were set in two steps, and the check is reported the same way:
+
+1. The first rules were set on Urquharts Bay (72 candidates) and on the glinting water
+   east of 174.59 (49). They were then tried on the rest of the box (102), whose
+   candidates had not been looked at.
+2. That test let through rocks at the foot of cliffs, drying sandbanks and shell banks,
+   and waves breaking on a bar. The shore and ground rules were added to deal with
+   them. So the last row below is not a test on fresh pictures: there are none left
+   from this day. The next day ordered is the test.
+
+| Kept as boats | Certain boat | Likely boat | Not a boat | Can't tell |
+|---|---|---|---|---|
+| First rules, on the part not used to set them: 99 | 50 | 25 | 22 | 2 |
+| Final rules, whole box: 164 | 105 | 51 | 5 | 3 |
+
+So 95% of what the final rules keep are boats by eye, and 64% certainly. Of the 5
+that are not, 2 are white water at the river mouth in the south of the box, 1 is a
+pale line on a bank inside the harbour, and 2 are glint.
+
+Of the 59 dropped, 53 were not boats, 3 could not be told, and 3 were boats: two with
+red or pink tops, and an orange vessel some 50 m long at rest in the bay, all dropped
+by the ground rule. A boat that is not white is the rule's known cost.
+
+What the rules never saw: in the main mooring field of Urquharts Bay 27 boats were
+found, and about 5 fainter specks beside them were not (dinghies or buoys; they cannot
+be told apart). Boats in the marina, at wharves and on the beach are not looked for.
+Rivers and ponds count as water, and gave three of the dropped candidates.
+
+At rest against under way, for the 156 kept boats that are boats by eye: the rules and
+the eye agree on 151. Four with a short or curved wake were called at rest, and one dim
+speck was called under way. By eye, over every candidate: **114 boats at rest (62
+certain, 52 likely) and 45 under way.**
+
+### Slicks, glint and the step between pictures
+
+- **Slicks** are dark in near-infrared. They made no false boats by themselves. Their
+  edges did: 29 of the 49 candidates east of 174.59 were glint off rougher water along
+  slick edges, as dim streaks 45 to 600 m long. The ground and glint rules drop 27 of
+  those and keep 2. Three more cannot be told from a small boat's wake.
+- **Sun glint** on open water away from slicks made no candidates. The floor rises
+  with the water's own variation, which was 0.002 to 0.005 across the box.
+- **The step in brightness** between pictures made none either, because a spot is
+  compared with the water around it and each picture is searched separately. None of
+  the 223 candidates' pictures shows the join.
+- **The shore** was the largest source of false boats, not the open water: 23 of the
+  25 false boats the first rules kept were rocks, banks, a beach and breaking water.
+  Wet sand is dark in near-infrared, so a drying bank reads as water with bright things
+  on it. A charted coastline and drying line would do this better than a brightness
+  rule.
+
+### Where the boats at rest were
+
+By eye, 95 of the 114 boats at rest were inside the harbour (north of Busby Head) and
+19 outside it.
+
+- Inside, nearly all are on moorings. Chains of five or more boats at rest within
+  150 m of each other: 22 in Urquharts Bay, 15 off Taurikura (174.525, -35.829), 9 in
+  McLeod Bay (174.500, -35.815), 5 just north of it, and 5 in Marsden Bay off One Tree
+  Point. Another 37 are in shorter strings or alone: 20 off One Tree Point and Marsden
+  Bay, the rest along the north shore.
+  The place names are from memory of the chart, not checked against it. One picture
+  cannot tell a mooring from a visit: that takes the same boat in the same place on
+  other days.
+- Outside: 19 boats at rest and 26 under way. The 19 are two in Smugglers Bay, four off
+  the coast from Ocean Beach to Bream Head, four off Busby Head and in the entrance, and
+  nine on open water 2 to 7 km from land, one of them the orange vessel. These are the
+  boats the layer is meant to show and mostly cannot: at anchor or drifting. They are
+  where boats were, not where fish are; nothing in a picture says what a boat is doing.
+
+### Against Sentinel-2
+
+`compare` puts the 164 kept boats into the layer's 1 km squares (320 in the box).
+
+| Where the boat is | At rest | Under way |
+|---|---|---|
+| In one of the 13 squares the layer leaves out as fixed | 77 | 9 |
+| Where the layer has no square (close to shore, or rarely clear) | 14 | 0 |
+| In a square the layer counts | 26 | 38 |
+
+- **The fixed places.** 91 of the 117 boats at rest are where the layer shows nothing by
+  design. Its fixed squares are right about the moorings: every mooring field above is in
+  one, or closer to shore than its squares reach. But the fixed squares also held 9 boats
+  under way, and 2 at rest in the entrance channel: some of what the layer calls fixed is
+  a busy channel, not a mooring.
+- **The squares it counts.** The layer's long-run figures say Sentinel-2 sees 9.4 boats
+  in these squares on a weekend or holiday pass, and 5.8 on any pass. Its busiest
+  passes in this box had 36 (27 October 2019), 28 (4 January 2021) and 26 (9 January
+  2022). The 3 m pictures have 64 on one fine summer Sunday: 38 under way, about what
+  Sentinel-2 finds on its best days, and 26 at rest on top of that.
+- **The pattern.** 42 of the 44 counted squares with a boat in the 3 m pictures have
+  had a boat in Sentinel-2 at some time, but most squares have. Boats under way fall in
+  the layer's busy squares (15 of 38 in its top two bands); boats at rest are spread
+  over its quiet ones (6 of 26). One day is too few to say more.
+- **The nearest Sentinel-2 pass** was Thursday 8 January 2026 at 11:26, three days
+  earlier and a weekday: 11 boats over its whole scene, 4 inside this box. There was no
+  counted pass within a day or two, so there is no like-for-like comparison.
+- At 3 m, 88 of the 114 boats kept as at rest lifted near-infrared by less than 0.06, the
+  least the Sentinel-2 count accepts, before being averaged into a 10 m pixel. That is why
+  it sees so few of them.
+
+### The tide
+
+The picture was taken at 22:52 UTC on 10 January. By LINZ's table for Marsden Point
+and the site's own tide curve: 1.89 m, rising at 0.39 m an hour, 3.6 hours after low
+water (0.9 m at 08:16) and 2.7 hours before high (2.5 m at 14:32), a range of 1.6 m.
+
+How boats could be set against the tide once there are more days:
+
+1. For each picture, `tide_stage()` gives the hours from the nearest high water
+   (-6 to +6), the height, the rate and the range.
+2. Put pictures into six stages of about two hours. For each anchoring area the owner
+   supplies, the figure is boats at rest per picture that saw the area clear, stage by
+   stage, always with the number of pictures behind it.
+3. Read nothing from a stage with fewer than five pictures. Six stages make that 30
+   pictures at the least.
+4. Compare weekends with weekends. A stage that happens to hold the summer Sundays
+   will look busy whatever the tide does.
+5. At a fixed hour, the stage of the tide is tied to springs and neaps. Through 2026, days
+   with high water near 22:50 UTC, the middle of the passes, have a mean range of 2.0 m,
+   and days with low water near it 1.5 to 1.6 m. So "more boats at high water" and "more
+   boats on spring tides" cannot be fully told apart from these pictures. Keep the range
+   beside the stage.
+6. The site's tidal currents ([currents.md](currents.md)) give the stream at each
+   boat's own place and time, which may say more than the stage at Marsden Point.
+
+The time of day cannot be studied: the passes are all between 10:20 and 12:30.
+
+### Should more days be ordered?
+
+Yes, in two steps.
+
+**Four more days of this box now**, to make five. The trial shows the thing that was
+wanted, boats at rest in open water, but on one calm, cloudless day, with rules partly
+set on that day. Four more days would show whether the rules hold on pictures they
+have never seen, whether a breeze breaks them, and whether boats at rest come back to
+the same places. `planet_order.py days` lists 15 usable days from November 2025 to
+August 2026; an order of this box is 520 to 600 km² each, so five fit a month's
+3,000 km². A spread that tests the most:
+
+| Day | Why | Tide at the pass |
+|---|---|---|
+| Sat 7 February 2026 | a second summer weekend | high water, range 2.0 m |
+| Sun 14 June 2026 | a winter weekend | 5 hours after high, near low |
+| Sun 7 December 2025 | an early-summer weekend | not worked out (2025 table not fetched) |
+| Thu 6 November 2025 | a weekday | not worked out |
+
+Planet's own figure for the quota used was still 0 km² on 3 December 2026, after the
+first order. How orders are charged should be clear before a month's worth is placed.
+
+**Then a smaller box on many days.** A pattern of where boats anchor, or anything about
+the tide, needs some 30 days or more: one day gave 19 boats at rest outside the harbour.
+At this box, some 560 km² an order, that is nearly six months of quota. Cut to the owner's
+anchoring areas, say 150 km², it is about two months, and more days become usable, because
+a small box is more often covered by one clear picture. This step should wait for those
+areas and for the four days above.
+
+What would make it not worth going on: if the four days show the rules failing on
+ordinary days (a breeze, some cloud) in ways rules cannot fix. Then the choice is a
+vision model on the cluster, which needs the owner to say how the pictures get there.
+The cluster's results container is public and must not hold them.
