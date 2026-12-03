@@ -183,11 +183,14 @@ def test_no_picture_is_drawn_as_nothing_and_a_dark_pixel_is_still_a_pixel():
 # --- Tiles --------------------------------------------------------------------------------
 
 
-def test_the_finest_zoom_is_no_finer_than_the_picture():
-    # At Bream Bay a zoom 15 pixel is 3.9 m and a zoom 16 pixel 1.9 m.
+def test_the_finest_zoom_is_the_first_that_keeps_all_the_picture():
+    # At Bream Bay a zoom 15 pixel is 3.9 m and a zoom 16 pixel 1.9 m: a 3 m picture
+    # loses detail at 15 and gains none past 16.
     assert tiles.pixel_m(15, -35.9) == pytest.approx(3.87, abs=0.01)
-    assert tiles.finest_zoom(3.0, -35.9) == 15
-    assert tiles.finest_zoom(10.0, -35.9) == 13
+    assert tiles.pixel_m(16, -35.9) == pytest.approx(1.93, abs=0.01)
+    assert tiles.finest_zoom(3.0, -35.9) == 16
+    assert tiles.finest_zoom(4.0, -35.9) == 15
+    assert tiles.finest_zoom(10.0, -35.9) == 14
 
 
 def test_coarser_tiles_are_means_of_what_has_a_picture():
@@ -361,7 +364,7 @@ def test_the_step_is_found_on_the_water_and_levelled(built):
 
 def test_the_picture_is_in_the_right_place(built):
     top = max(built.levels)
-    assert top == 15 and min(built.levels) == build_imagery.MIN_ZOOM
+    assert top == 16 and min(built.levels) == build_imagery.MIN_ZOOM
     row, col = (BANK[0].start + BANK[0].stop) / 2, (BANK[1].start + BANK[1].stop) / 2
     bank = colour_at(built.levels, top, row, col)
     water = colour_at(built.levels, top, row, col + 150)
@@ -409,10 +412,10 @@ def test_written_files_match_what_the_manifest_says(sky, built, tmp_path):
         reader = Reader(MmapSource(handle))
         header = reader.header()
         assert header["tile_type"] == TileType.WEBP
-        assert (header["min_zoom"], header["max_zoom"]) == (9, 15)
+        assert (header["min_zoom"], header["max_zoom"]) == (9, 16)
         assert reader.metadata()["attribution"] == made["credit"]
-        (x, y), tile = next(iter(built.levels[15].items()))
-        assert reader.get(15, x, y) == tiles.webp(tile, described["quality"])
+        (x, y), tile = next(iter(built.levels[16].items()))
+        assert reader.get(16, x, y) == tiles.webp(tile, described["quality"])
     assert described["tiles"] == sum(len(level) for level in built.levels.values())
     # The same pictures give the same archive.
     build_imagery.write(sky, built, tmp_path / "again", tmp_path / "again")
@@ -432,6 +435,7 @@ def test_the_committed_archive_is_the_one_the_manifest_describes():
     assert made["archive"]["version"] == hashlib.sha256(data).hexdigest()[:12]
     assert "Planet" in made["credit"] and made["on_trial"] is True
     assert dt.datetime.fromisoformat(made["taken"]).tzinfo is not None
-    # No finer than the satellite's own pixels.
+    # No zoom past the first that keeps all the satellite saw: the one before the last
+    # is still coarser than its pixels.
     middle = (made["bounds"][1] + made["bounds"][3]) / 2
-    assert tiles.pixel_m(made["archive"]["max_zoom"], middle) >= made["pixel_m"]
+    assert tiles.pixel_m(made["archive"]["max_zoom"] - 1, middle) > made["pixel_m"]

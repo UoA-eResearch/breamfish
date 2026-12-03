@@ -258,7 +258,10 @@ export class BayMap {
   /** Shaded relief over the water, where the depth was measured. */
   private relief = stored("relief") !== "off";
   private reliefLayers: string[] = [];
-  /** A satellite picture of one day, on trial. Off until asked for. */
+  /**
+   * A satellite picture of one day, on trial. Off until asked for: it covers the water's
+   * colouring inside its edges, and it is smaller than the map.
+   */
   private imagery: ImageryManifest | null = null;
   private picture = stored("imagery") === "on";
   /** The basemap layer the picture is put under: its first label. */
@@ -528,10 +531,15 @@ export class BayMap {
       link.href = imagery.credit_url;
       link.target = "_blank";
       link.rel = "noopener";
+      // The map picks a tile's zoom so that one of its pixels fills one CSS pixel. A screen
+      // with two or more real pixels to each CSS pixel would then show a photograph at half
+      // the detail it could. Calling the tiles half their size makes the map read one zoom
+      // deeper there, so a tile's pixel meets a screen's pixel.
+      const dense = window.devicePixelRatio >= 1.5 ? 2 : 1;
       map.addSource("imagery", {
         type: "raster",
         url: `pmtiles://${window.location.origin}${imagery.archive.url}?v=${imagery.archive.version}`,
-        tileSize: imagery.archive.tile_px,
+        tileSize: imagery.archive.tile_px / dense,
       });
       map.addLayer({ id: "imagery", type: "raster", source: "imagery", paint: { "raster-fade-duration": 0 } }, this.labels);
       // On the picture, always in view: the map's own list of credits folds away.
