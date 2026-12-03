@@ -1,0 +1,97 @@
+{
+ "schema": 1,
+ "built": "2026-12-03",
+ "on_trial": true,
+ "label": "Satellite picture",
+ "taken": "2026-01-10T22:52:29Z",
+ "credit": "Imagery © 2026 Planet Labs PBC",
+ "credit_url": "https://www.planet.com",
+ "note": "One moment, not the water now. Sandbanks and channels move, and the bright and dark streaks on open water are sunlight on the surface, not the bottom.",
+ "bounds": [
+  174.41349,
+  -36.00454,
+  174.64596,
+  -35.79545
+ ],
+ "pixel_m": 3.0,
+ "archive": {
+  "url": "/tiles/imagery.pmtiles",
+  "version": "aa053b02609f",
+  "tiles": 711,
+  "bytes": 2251768,
+  "min_zoom": 9,
+  "max_zoom": 15,
+  "tile_px": 256,
+  "format": "webp",
+  "quality": 80
+ },
+ "source": {
+  "name": "PlanetScope surface reflectance, 3 m, eight bands",
+  "instrument": [
+   "PSB.SD"
+  ],
+  "scenes": [
+   "20260110_225226_97_2506",
+   "20260110_225229_12_2506",
+   "20260110_225231_26_2506"
+  ],
+  "clear_percent": 95,
+  "sun_elevation_deg": 65,
+  "licence": "Planet Education and Research Program, non-commercial. The pictures themselves are not published here."
+ },
+ "method": {
+  "bands": {
+   "red": 6,
+   "green": 4,
+   "blue": 2,
+   "water_from": 8
+  },
+  "water_below_reflectance": 0.06,
+  "stretch": {
+   "curve": "asinh of the mean of red, green and blue; colours scaled with it",
+   "bend_reflectance": 0.025,
+   "white_reflectance": 0.3,
+   "colour": 0.85
+  },
+  "km2": 441.1,
+  "water_km2": 317.5,
+  "pixel_m_at_top_zoom": 3.87,
+  "joins": [
+   {
+    "scene": "20260110_225226_97_2506",
+    "edge": "bottom",
+    "slope": 0.1874
+   },
+   {
+    "scene": "20260110_225229_12_2506",
+    "edge": "bottom",
+    "slope": 0.1896
+   },
+   {
+    "scene": "20260110_225231_26_2506",
+    "edge": "top",
+    "slope": 0.1932
+   }
+  ],
+  "steps_levelled": [
+   {
+    "scene": "20260110_225231_26_2506",
+    "edge": "top",
+    "band": "green",
+    "rows_from_edge": -70,
+    "largest_step": 61.8,
+    "blocks_with_a_step": 6,
+    "blocks": 28
+   },
+   {
+    "scene": "20260110_225231_26_2506",
+    "edge": "top",
+    "band": "blue",
+    "rows_from_edge": -80,
+    "largest_step": 54.6,
+    "blocks_with_a_step": 6,
+    "blocks": 28
+   }
+  ]
+ }
+}
