@@ -224,6 +224,129 @@ def test_sun_times_are_published_to_the_minute():
         assert publish.iso_minute(parsed) == first[name]
 
 
+def test_the_range_of_each_tide_is_published_with_its_name(tide_csv):
+    events = tides.label_high_low(linz_tides.parse_csv(tide_csv))
+
+    tide = publish.build_conditions(NOW, steady_forecast(), None, events)["tide"]
+
+    assert len(tide["range_m"]) == len(tide["range_label"]) == config.HOURS
+    # The first hour is in the fall from 2.7 to 0.4 m.
+    assert tide["range_m"][0] == 2.3
+    assert tide["range_label"][0] == "springs"
+    assert set(tide["range_label"]) <= {"springs", "neaps", "between"}
+
+
+def test_a_range_is_named_from_the_rounded_figure():
+    assert publish.range_label(2.0) == "springs"
+    assert publish.range_label(1.9) == "between"
+    assert publish.range_label(1.6) == "between"
+    assert publish.range_label(1.5) == "neaps"
+    assert publish.range_label(None) is None
+
+
+def test_without_tides_the_range_is_null():
+    tide = publish.build_conditions(NOW, steady_forecast(), None, None)["tide"]
+    assert set(tide["range_m"]) == {None} and set(tide["range_label"]) == {None}
+    assert tide["places"] == []
+
+
+# --- the run of the tide and the best hours -----------------------------------------
+
+
+def tide_place(place_id, *, rated=True, slack=()):
+    """A place whose tide runs every hour but the ones listed."""
+    n = config.HOURS
+    return {
+        "id": place_id,
+        "name": "A place",
+        "lat": -35.86,
+        "lon": 174.52,
+        "usual_peak_kn": 2.0,
+        "flood_deg": 350,
+        "rated": rated,
+        "speed_kn": [1.2] * n,
+        "towards_deg": [350] * n,
+        "along_kn": [1.2] * n,
+        "share": [(0.1 if i in slack else 0.6) if rated else None for i in range(n)],
+        "state": [("slack" if i in slack else "flood") if rated else None for i in range(n)],
+        "run": [(1 if i in slack else 3) if rated else 0 for i in range(n)],
+    }
+
+
+def local_hour(document, text):
+    """The index of a local time such as "2026-11-27 10:00" among the document's hours."""
+    local = datetime.strptime(text, "%Y-%m-%d %H:%M").replace(tzinfo=config.NZ)
+    return document["hours"].index(publish.iso_minute(local.astimezone(UTC)))
+
+
+def test_each_zone_names_its_tide_place_and_the_places_are_published():
+    places = [tide_place("home_point"), tide_place("bream_bay", rated=False)]
+    document = publish.build_conditions(NOW, steady_forecast(), None, None, places)
+
+    assert document["tide"]["places"] == places
+    assert [zone["tide_place"] for zone in document["zones"]] == [
+        "home_point",
+        "bream_bay",
+        "outer_bay",
+    ]
+    assert document["thresholds"]["tide_run"]["slack_share"] == 0.25
+    assert document["thresholds"]["tide_range"] == {"springs_m": 2.0, "neaps_m": 1.5}
+
+
+def test_the_best_hours_of_each_day_are_daylight_hours_still_to_come():
+    document = publish.build_conditions(NOW, steady_forecast(), None, None)
+    entrance = document["zones"][0]
+
+    assert set(entrance["window"]) == set(config.STYLES)
+    days = entrance["window"]["boat"]
+    assert [day["date"] for day in days] == [day["date"] for day in document["sun"]]
+    # The run is at 17:05 on the 26th: what is left of today is 17:00 to sunset.
+    today, tomorrow = days[0], days[1]
+    assert today["kind"] == "good" and today["from"] == "2026-11-26T04:00Z"
+    assert document["sun"][0]["sunset"] < today["to"] <= "2026-11-26T08:00Z"
+    # Tomorrow, steady weather all day: from the first hour after sunrise to sunset.
+    assert tomorrow["kind"] == "good" and tomorrow["tide"] is None
+    assert document["sun"][1]["sunrise"] <= tomorrow["from"] < document["sun"][1]["sunset"]
+    # The sun rises at 6:00 to the minute, as published, so 6 am is the first hour.
+    assert tomorrow["from"] == document["sun"][1]["sunrise"] == "2026-11-26T17:00Z"
+
+
+def test_the_best_hours_stop_at_slack_water_where_the_tide_is_rated():
+    plain = publish.build_conditions(NOW, steady_forecast(), None, None)
+    slack = {local_hour(plain, "2026-11-27 10:00"), local_hour(plain, "2026-11-27 11:00")}
+    places = [tide_place("home_point", slack=slack), tide_place("bream_bay", rated=False)]
+    document = publish.build_conditions(NOW, steady_forecast(), None, None, places)
+    entrance, inner, outer = document["zones"]
+
+    # The morning before slack water is four hours; the afternoon after it is longer.
+    assert entrance["window"]["boat"][1] == {
+        "date": "2026-11-27",
+        "kind": "good",
+        "from": "2026-11-26T23:00Z",  # noon
+        "to": plain["zones"][0]["window"]["boat"][1]["to"],
+        "tide": True,
+    }
+    # A place that is not rated, and a zone whose place was not published, go by comfort.
+    assert inner["window"]["boat"][1] == plain["zones"][1]["window"]["boat"][1]
+    assert outer["window"]["boat"][1]["tide"] is None
+
+
+def test_a_modelled_ebb_reaches_the_rating_through_the_zones_place():
+    # A fresh onshore wind at the entrance, the level steady (no tide table at all), and
+    # the model's ebb running.
+    forecast = [
+        weather_point(HOURS, wind_speed_10m=13.0, wind_gusts_10m=14.0, wind_direction_10m=100)
+        for _ in config.ZONES
+    ]
+    ebb = tide_place("home_point") | {"state": ["ebb"] * config.HOURS}
+    without = publish.build_conditions(NOW, forecast, None, None)["zones"][0]
+    told = publish.build_conditions(NOW, forecast, None, None, [ebb])["zones"][0]
+
+    assert set(without["limit"]["boat"]) == {"wind"}
+    assert set(told["limit"]["boat"]) == {"wind_against_tide"}
+    assert set(told["comfort"]["boat"]) == {1}
+
+
 # --- status.json --------------------------------------------------------------------
 
 

@@ -236,6 +236,38 @@ if (boatsTarget) {
     .catch((error) => console.error(error));
 }
 
+/** The run of the tide in the forecast: the places it is given at, and how an hour is classed. */
+function renderTideRun(index: CurrentsIndex): Node[] {
+  const { places, tide_run: rule, usual_peak: peak } = index;
+  if (!places || !rule || !peak) return [];
+  const knots = (ms: number): number => (ms * 3600) / 1852;
+  const pct = (share: number): string => `${Math.round(share * 100)}%`;
+  return [
+    el("h3", "The run of the tide in the forecast"),
+    el(
+      "p",
+      el("strong", "On trial. "),
+      "For each area the panel gives the tidal current at one named place, as a speed and as a share of that place's usual peak, so that “running” means the same in a fast channel and beside it. ",
+      `The usual peak is ${peak}. An hour's current is its average from half an hour before to half an hour after. `,
+      `Under ${pct(rule.slack_share)} of the usual peak the hour is slack, which is a rule of thumb from fishing here and not a measurement; from ${pct(rule.running_share)} it is running, a line drawn here. `,
+      `A place whose usual peak is under ${rule.min_peak_kn} knots is not rated, because there the wind often moves the water more than the tide does.`,
+    ),
+    table(
+      ["Place", "Usual peak", "The flood runs to", "In the forecast"],
+      places.map((p) => [
+        p.name,
+        `${knots(p.usual_peak_m_s).toFixed(1)} kn`,
+        `${p.flood_deg}°`,
+        knots(p.usual_peak_m_s) >= rule.min_peak_kn ? "rated" : "too weak to rate",
+      ]),
+    ),
+    el(
+      "p",
+      "The best hours named beside each day in the panel are the longest run of daylight hours rated good for comfort, or failing that fair, in which the tide at the area's place is not slack. Where the tide is not rated they are chosen on comfort alone. Nothing here has been tested against catches: that slack water fishes worse is what people who fish here say, not something this site has measured.",
+    ),
+  ];
+}
+
 function renderCurrents(index: CurrentsIndex): Node[] {
   const { check, limits, sources, how } = index;
   if (!check || !limits || !sources || !how) return [];
@@ -258,6 +290,7 @@ function renderCurrents(index: CurrentsIndex): Node[] {
       ["Place", "Fastest", "Ordinary tide"],
       check.speeds.map((s) => [s.where, knots(s.peak_m_s), knots(s.usual_peak_m_s)]),
     ),
+    ...renderTideRun(index),
     el("h3", "What it leaves out"),
     el("ul", ...limits.map((text) => el("li", text))),
     el(

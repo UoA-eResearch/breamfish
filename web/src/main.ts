@@ -2,7 +2,7 @@ import "./style.css";
 import { drawCharts, type ChartSet } from "./charts";
 import { Currents } from "./currents";
 import { comfortClass, comfortSentence, compass, STYLES } from "./comfort";
-import { loadJson, type Conditions, type SeabedManifest, type Status, type Style, type VectorField, type Zone } from "./data";
+import { loadJson, type Conditions, type SeabedManifest, type Status, type Style, type TidePlace, type VectorField, type Zone } from "./data";
 import { BayMap } from "./map";
 import { store, stored } from "./storage";
 import { ago, buildDays, fmtDay, fmtHour, fmtTime, isDaylight, localParts, type Day } from "./time";
@@ -71,30 +71,50 @@ function applyPadding(): void {
   document.documentElement.style.setProperty("--sheet-h", WIDE.matches ? "0px" : `${panel.offsetHeight}px`);
 }
 
-/** The best run of daylight hours still to come on a day, as a short phrase. */
-function bestWindow(d: Day, values: number[]): string {
+/** The tide place that stands for the chosen zone, or null when the pipeline published none. */
+const tidePlace = (): TidePlace | null => model!.conditions.tide.places?.find((p) => p.id === zone().tide_place) ?? null;
+/** "Off Home Point, in the channel" as it reads in the middle of a sentence. */
+const inSentence = (name: string): string => name.charAt(0).toLowerCase() + name.slice(1);
+const percent = (share: number): string => `${Math.round(share * 100)}%`;
+
+const NO_WINDOW: Record<string, string> = {
+  daylight_over: "Daylight over",
+  poor: "Poor in daylight",
+  no_forecast: "No forecast",
+};
+
+/**
+ * The best run of daylight hours still to come on a day, as a short phrase. The pipeline
+ * chose the hours (conditions.best_window); this only puts them into words.
+ */
+function bestWindow(d: Day): string {
+  const found = zone().window?.[state.style]?.find((w) => w.date === d.key);
+  if (!found) return "";
+  if (!found.from || !found.to) return NO_WINDOW[found.kind] ?? "";
+  const phrase = `${found.kind === "good" ? "Good" : "Fair"} ${fmtHour(Date.parse(found.from))} to ${fmtHour(Date.parse(found.to))}`;
+  return found.tide === false ? `${phrase}, tide slack` : phrase;
+}
+
+const RUN_WORD: Record<string, string> = { flood: "flooding", ebb: "ebbing", slack: "slack" };
+const RUN_CLASS: Record<number, { css: string; label: string }> = {
+  3: { css: "running", label: "running" },
+  2: { css: "moving", label: "moving" },
+  1: { css: "slack", label: "slack" },
+};
+
+/** Whether the level is rising, falling, or at the top or bottom of the tide. */
+function levelTrend(i: number): string {
   const m = model!;
-  const ahead = d.idx.filter((i) => i >= m.nowIndex);
-  if (!ahead.some((i) => isDaylight(m.times[i], m.days))) return "Daylight over";
-  for (const target of [3, 2]) {
-    let best: [number, number] | null = null;
-    let run: [number, number] | null = null;
-    for (const i of ahead) {
-      if (values[i] >= target && isDaylight(m.times[i], m.days)) {
-        run = run ? [run[0], i] : [i, i];
-        if (!best || run[1] - run[0] > best[1] - best[0]) best = run;
-      } else {
-        run = null;
-      }
-    }
-    if (best) {
-      const label = target === 3 ? "Good" : "Fair";
-      const from = fmtHour(m.times[best[0]]);
-      const to = fmtHour(m.times[best[1]] + 3_600_000);
-      return `${label} ${from} to ${to}`;
-    }
+  const rate = m.conditions.tide.rate[i];
+  if (rate == null) return "";
+  if (rate > 0.05) return "rising";
+  if (rate < -0.05) return "falling";
+  let nearest: { gap: number; type: string } | null = null;
+  for (const event of m.conditions.tide.events) {
+    const gap = Math.abs(Date.parse(event.t) - m.times[i]);
+    if (!nearest || gap < nearest.gap) nearest = { gap, type: event.type };
   }
-  return ahead.some((i) => values[i] > 0) ? "Poor in daylight" : "No forecast";
+  return nearest ? `${nearest.type} water` : "";
 }
 
 // ---------------------------------------------------------------- rendering
@@ -119,22 +139,38 @@ function renderReadout(): void {
   const value = z.comfort[state.style][i] ?? 0;
   const cls = comfortClass(value);
   const when = i === m.nowIndex ? `Now · ${fmtDay(m.times[i])}, ${fmtHour(m.times[i])}` : `${fmtDay(m.times[i])}, ${fmtHour(m.times[i])}`;
-  const rate = m.conditions.tide.rate[i];
-  const trend = rate == null ? "" : rate > 0.05 ? "rising" : rate < -0.05 ? "falling" : "slack";
   const waveDetail = [
     z.wave_period_s[i] == null ? "" : `${z.wave_period_s[i]!.toFixed(0)} s`,
     z.wave_dir[i] == null ? "" : `from ${compass(z.wave_dir[i])}`,
   ]
     .filter(Boolean)
     .join(" ");
+  const rangeLabel = m.conditions.tide.range_label?.[i];
   const stats: [string, string, string][] = [
     ["Wind", num(z.wind_kn[i], 0, "kn"), z.wind_dir[i] == null ? "" : `from ${compass(z.wind_dir[i])}`],
     ["Gusts", num(z.gust_kn[i], 0, "kn"), ""],
     ["Waves", num(z.wave_m[i], 1, "m"), waveDetail],
     ["Rain", num(z.rain_mm[i], 1, "mm"), ""],
-    ["Tide", num(m.conditions.tide.height[i], 1, "m"), trend],
     ["Sea", num(z.sst_c[i], 1, "°C"), ""],
+    ["Tide", num(m.conditions.tide.height[i], 1, "m"), levelTrend(i)],
   ];
+  if (m.conditions.tide.range_m) {
+    stats.push(["Tide range", num(m.conditions.tide.range_m[i], 1, "m"), rangeLabel && rangeLabel !== "between" ? rangeLabel : ""]);
+  }
+  const stat = ([k, v, d]: [string, string, string]) => `<div><dt>${k}</dt><dd>${esc(v)}${d ? `<small>${esc(d)}</small>` : ""}</dd></div>`;
+  // The run of the tide is at one named place, so it says which, and takes two columns to do it.
+  const place = tidePlace();
+  let run = "";
+  if (place) {
+    const share = place.share[i];
+    const detail = !place.rated
+      ? "The tide is weak here and is not rated"
+      : share == null
+        ? ""
+        : `${RUN_WORD[place.state[i] ?? ""] ?? ""} · ${percent(share)} of its usual peak`;
+    run = `<div class="wide"><dt>Tide run · ${esc(inSentence(place.name))} <span class="trial">on trial</span></dt>
+      <dd>${esc(num(place.speed_kn[i], 1, "kn"))}<small>${esc(detail)}</small></dd></div>`;
+  }
   $("readout").innerHTML = `
     <p class="readout-place">${esc(z.name)}</p>
     <p class="readout-time">${esc(when)}</p>
@@ -143,13 +179,15 @@ function renderReadout(): void {
       <span>${esc(comfortSentence(value, z.limit[state.style][i] ?? "ok", state.style))}</span>
     </p>
     <dl class="stats">
-      ${stats.map(([k, v, d]) => `<div><dt>${k}</dt><dd>${esc(v)}${d ? `<small>${esc(d)}</small>` : ""}</dd></div>`).join("")}
+      ${stats.slice(0, 6).map(stat).join("")}${run}${stats.slice(6).map(stat).join("")}
     </dl>`;
 }
 
 function renderWeek(): void {
   const m = model!;
   const values = zone().comfort[state.style];
+  const place = tidePlace();
+  const rated = place?.rated ? place : null;
   const ticks = `<div class="week-row week-axis" aria-hidden="true"><span></span><div class="week-cells">${[0, 6, 12, 18]
     .map((h) => `<span style="grid-column:${h + 1} / span 6">${h === 0 ? "12 am" : h === 12 ? "12 pm" : `${h % 12} ${h < 12 ? "am" : "pm"}`}</span>`)
     .join("")}</div></div>`;
@@ -162,19 +200,36 @@ function renderWeek(): void {
           const past = i < m.nowIndex ? " past" : "";
           const pinned = i === state.pinned ? " pinned" : "";
           const column = localParts(m.times[i]).hour + 1;
-          const title = `${d.label} ${fmtHour(m.times[i])}: ${cls.label}`;
+          const tide = rated && RUN_CLASS[rated.run[i]] ? `, tide ${RUN_CLASS[rated.run[i]].label}` : "";
+          const title = `${d.label} ${fmtHour(m.times[i])}: ${cls.label}${tide}`;
           return `<i class="cell ${cls.css}${night}${past}${pinned}" data-i="${i}" style="grid-column:${column}" title="${esc(title)}"></i>`;
         })
         .join("");
+      // Under the comfort bars, the run of the tide hanging down: the longer the bar, the faster.
+      const runs = rated
+        ? `<div class="week-run" aria-hidden="true">${d.idx
+            .map((i) => {
+              const past = i < m.nowIndex ? " past" : "";
+              return `<i class="run ${RUN_CLASS[rated.run[i]]?.css ?? ""}${past}" data-i="${i}" style="grid-column:${localParts(m.times[i]).hour + 1}"></i>`;
+            })
+            .join("")}</div>`
+        : "";
       return `<div class="week-row" data-day="${d.key}" aria-current="${d.key === state.dayKey}">
           <button type="button" class="week-label" data-day="${d.key}">
-            <strong>${esc(d.label)}</strong><small>${esc(bestWindow(d, values))}</small>
+            <strong>${esc(d.label)}</strong><small>${esc(bestWindow(d))}</small>
           </button>
-          <div class="week-cells">${cells}</div>
+          <div class="week-bars"><div class="week-cells">${cells}</div>${runs}</div>
         </div>`;
     })
     .join("");
-  $("week").innerHTML = ticks + rows;
+  const key = rated
+    ? `<p class="week-key">Under each day, the tide ${esc(inSentence(rated.name))}:
+        <span><i class="run running"></i>running</span> <span><i class="run moving"></i>moving</span>
+        <span><i class="run slack"></i>slack</span>. On trial.</p>`
+    : place
+      ? `<p class="week-key">The tide is weak in this area and is not rated.</p>`
+      : "";
+  $("week").innerHTML = ticks + rows + key;
 }
 
 function renderDay(): void {
@@ -186,7 +241,11 @@ function renderDay(): void {
   $<HTMLButtonElement>("day-next").disabled = position >= m.days.length - 1;
 
   charts?.destroy();
-  charts = drawCharts($("charts"), m.conditions, zone(), d, m.times, Date.now(), (i) => {
+  const place = tidePlace();
+  const rated = place?.rated ? place : null;
+  const slack = m.conditions.thresholds.tide_run?.slack_share ?? null;
+  const run = rated && slack != null ? { place: rated, slackShare: slack } : null;
+  charts = drawCharts($("charts"), m.conditions, zone(), d, m.times, Date.now(), run, (i) => {
     if (state.hover === i) return;
     state.hover = i;
     renderReadout();
@@ -205,11 +264,12 @@ function renderDay(): void {
         <td>${num(z.wave_m[i], 1, "m")}</td>
         <td>${num(z.rain_mm[i], 1, "mm")}</td>
         <td>${num(m.conditions.tide.height[i], 1, "m")}</td>
+        ${rated ? `<td>${num(rated.speed_kn[i], 1, "kn")} ${RUN_WORD[rated.state[i] ?? ""] ?? ""}</td>` : ""}
       </tr>`;
     })
     .join("");
   $("table").innerHTML = `<table>
-      <thead><tr><th scope="col">Time</th><th scope="col">Rating</th><th scope="col">Wind</th><th scope="col">Gusts</th><th scope="col">Waves</th><th scope="col">Rain</th><th scope="col">Tide</th></tr></thead>
+      <thead><tr><th scope="col">Time</th><th scope="col">Rating</th><th scope="col">Wind</th><th scope="col">Gusts</th><th scope="col">Waves</th><th scope="col">Rain</th><th scope="col">Tide</th>${rated ? '<th scope="col">Tide run</th>' : ""}</tr></thead>
       <tbody>${rows}</tbody>
     </table>`;
 }
@@ -270,6 +330,15 @@ function renderThresholds(): void {
       <thead><tr><th scope="col"></th><th scope="col">Good, up to</th><th scope="col">Fair, up to</th></tr></thead>
       <tbody>${STYLES.map(row).join("")}</tbody>
     </table>`;
+
+  // The same for the run of the tide: the limits are the pipeline's, so they are read, not written here.
+  const rule = model?.conditions.thresholds.tide_run;
+  if (rule) {
+    $("tide-run-rule").textContent =
+      `An hour is slack when the current, averaged over the hour, is under ${percent(rule.slack_share)} of what that place ` +
+      `usually reaches at its fastest, and running from ${percent(rule.running_share)}. Where the usual fastest is under ` +
+      `${rule.min_peak_kn} knots the tide is not rated: there the wind moves the water more than the tide does.`;
+  }
 }
 
 /** The About panel's list of depth sources, with how much of the water each one covers. */
