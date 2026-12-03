@@ -8,12 +8,16 @@ It is a picture, not a measurement. Nothing on the site is worked out from it: n
 
 [Planet](https://www.planet.com)'s PlanetScope satellites photograph the bay most days at about 3 m to a pixel. The owner has a key under Planet's Education and Research Program (3 December 2026): PlanetScope only, 3,000 km² of downloads a month, each picture about 30 days after it is taken. `scripts/planet_search.py` asks what is there and `scripts/planet_order.py` orders a day and fetches it into `data/planet/raw/`, which is never committed.
 
-As the owner read the plan's terms on 3 December 2026, things made from the pictures (map tiles) may be published non-commercially with credit to Planet, and the files as ordered may not be handed on. So only the tiles are committed, and the credit "Imagery © 2026 Planet Labs PBC" is shown beside the layer's switch, in the map's own credits while the layer is on, and in About.
+The plan has terms of its own, behind a login. The owner read them on 3 December 2026; they were not read by whoever wrote this page, so what follows is the owner's reading.
 
-Two things about that are not settled, and are the owner's to settle:
+- **Publishing.** Things made from the pictures may be published non-commercially with credit to Planet, and this site counts as publication of the kind the terms allow: the equivalent of a digital research journal. The files as ordered may not be handed on, so only the tiles are committed.
+- **The credit**, from section 5 of those terms, has two parts:
+  - On or beside the picture, clearly: `Imagery © 20xx Planet Labs`, with the year the picture was taken. The map shows "Imagery © 2026 Planet Labs" in its bottom corner for as long as the layer is on, and again in the note under the layer's switch.
+  - Among the publication's sources: `Planet Team (20xx). Planet Application Program Interface: In Space for Life on Earth. San Francisco, CA. https://api.planet.com.` It is in the list of sources in About. The terms write this year only as "20xx"; the year the picture was taken is used (judgement; it is also the year it went up).
 
-- **The credit's wording.** Planet's public terms ([planet.com/terms-of-use](https://www.planet.com/terms-of-use/), read 3 December 2026) ask for "an industry standard copyright notice identifying Planet as the source" and give no wording of their own. The line used is that. The year is the year the picture was taken.
-- **Serving tiles.** The same public terms, for Planet's customers in general, say applications must not contain the source imagery in a form that can be taken out again, and forbid tile grabbing. The Education and Research page says derivative products "can be published for illustrative purposes with attribution, such as in figures in peer-reviewed manuscripts, blogs and similar content". The plan's own terms are a document behind a password that was not read here. Tiles at the picture's full detail are close to the picture itself; if that turns out to be more than the plan allows, `--max-zoom 14` builds them at half the detail.
+Both lines are in the manifest (`credit`, `citation`), written by the build from the picture's own date.
+
+Planet's public terms ([planet.com/terms-of-use](https://www.planet.com/terms-of-use/), read 3 December 2026), which are for its customers in general, say applications must not contain the source imagery in a form that can be taken out again, and forbid tile grabbing. The plan's own terms are what apply here. If less detail is ever wanted, `--max-zoom 14` builds the tiles at half the detail.
 
 ## How it is made
 

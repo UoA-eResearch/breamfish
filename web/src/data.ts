@@ -360,9 +360,11 @@ export interface ImageryManifest {
   label: string;
   /** When the picture was taken, UTC. */
   taken: string;
-  /** The line Planet's terms ask for; shown wherever the picture is. */
+  /** The line Planet's terms ask for on or beside the picture; on the map whenever it shows. */
   credit: string;
   credit_url: string;
+  /** How Planet's terms ask to be cited among a publication's sources. */
+  citation: string;
   note: string;
   /** West, south, east, north, in degrees. */
   bounds: [number, number, number, number];

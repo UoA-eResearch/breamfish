@@ -263,6 +263,8 @@ export class BayMap {
   private picture = stored("imagery") === "on";
   /** The basemap layer the picture is put under: its first label. */
   private labels: string | undefined;
+  /** Planet's credit, on the map for as long as the picture is: its terms ask for that. */
+  private pictureCredit: HTMLElement | null = null;
   /** Which picture each painted source is showing now, by source id. */
   private showing = new Map<string, string>();
   private renderControl: () => void = () => {};
@@ -530,12 +532,17 @@ export class BayMap {
         type: "raster",
         url: `pmtiles://${window.location.origin}${imagery.archive.url}?v=${imagery.archive.version}`,
         tileSize: imagery.archive.tile_px,
-        attribution: link.outerHTML,
       });
       map.addLayer({ id: "imagery", type: "raster", source: "imagery", paint: { "raster-fade-duration": 0 } }, this.labels);
+      // On the picture, always in view: the map's own list of credits folds away.
+      const mark = el("div", "", "maplibregl-ctrl map-credit");
+      mark.append(link);
+      map.addControl({ onAdd: () => mark, onRemove: () => mark.remove() }, "bottom-left");
+      this.pictureCredit = mark;
     }
     if (!map.getLayer("imagery")) return;
     map.setLayoutProperty("imagery", "visibility", this.picture ? "visible" : "none");
+    if (this.pictureCredit) this.pictureCredit.hidden = !this.picture;
     // Over the picture while it shows; back under the land, which trims them, when it does not.
     for (const id of ["contours", "contours-label"]) {
       if (map.getLayer(id)) map.moveLayer(id, this.picture ? this.labels : this.underLand);

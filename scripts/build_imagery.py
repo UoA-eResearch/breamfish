@@ -49,10 +49,16 @@ QUALITY = 80
 
 ARCHIVE = "imagery.pmtiles"
 LABEL = "Satellite picture"
-# Planet's terms ask for "an industry standard copyright notice identifying Planet as the
-# source" and give no wording of their own (planet.com/terms-of-use, read 3 December 2026).
-CREDIT = "Imagery © {year} Planet Labs PBC"
+# The two lines the plan's terms ask for (their section 5, as the owner read it and passed
+# it on, 3 December 2026). The first goes on or beside the picture, with the year it was
+# taken; the second goes among the site's sources. The terms write the second year only
+# as "20xx": the year the picture was taken is used there too (judgement).
+CREDIT = "Imagery © {year} Planet Labs"
 CREDIT_URL = "https://www.planet.com"
+CITATION = (
+    "Planet Team ({year}). Planet Application Program Interface: In Space for Life on "
+    "Earth. San Francisco, CA. https://api.planet.com."
+)
 NOTE = (
     "One moment, not the water now. Sandbanks and channels move, and the bright and dark "
     "streaks on open water are sunlight on the surface, not the bottom."
@@ -190,6 +196,7 @@ def manifest(sky: Pass, built: Built, written: dict, version: str, quality: int)
         "taken": taken.astimezone(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "credit": credit,
         "credit_url": CREDIT_URL,
+        "citation": CITATION.format(year=taken.year),
         "note": NOTE,
         "bounds": built.facts["bounds"],
         "pixel_m": sky.pixel_m,

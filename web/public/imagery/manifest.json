@@ -4,8 +4,9 @@
  "on_trial": true,
  "label": "Satellite picture",
  "taken": "2026-01-10T22:52:29Z",
- "credit": "Imagery © 2026 Planet Labs PBC",
+ "credit": "Imagery © 2026 Planet Labs",
  "credit_url": "https://www.planet.com",
+ "citation": "Planet Team (2026). Planet Application Program Interface: In Space for Life on Earth. San Francisco, CA. https://api.planet.com.",
  "note": "One moment, not the water now. Sandbanks and channels move, and the bright and dark streaks on open water are sunlight on the surface, not the bottom.",
  "bounds": [
   174.41349,
@@ -16,9 +17,9 @@
  "pixel_m": 3.0,
  "archive": {
   "url": "/tiles/imagery.pmtiles",
-  "version": "aa053b02609f",
+  "version": "c2c747479a02",
   "tiles": 711,
-  "bytes": 2251768,
+  "bytes": 2251764,
   "min_zoom": 9,
   "max_zoom": 15,
   "tile_px": 256,

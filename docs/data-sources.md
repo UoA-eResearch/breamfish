@@ -75,12 +75,12 @@ Shown on the map as its own layer, off until asked for, labelled as on trial. Ho
 
 | Source | Used for | Access | Licence and attribution |
 |---|---|---|---|
-| [PlanetScope](https://www.planet.com) surface reflectance, 3 m, eight bands: the three pictures of the pass of 10 January 2026 at 22:52 UTC (11 January, 11:52 New Zealand time), clipped to 174.42° to 174.64° east, 36.00° to 35.80° south | A natural-colour picture of the harbour entrance and the northern bay, as map tiles | Ordered and fetched once with `scripts/planet_order.py` (needs `PL_API_KEY`), into `data/planet/raw/`, never committed. `scripts/build_imagery.py` makes the tiles from them and needs no key | Planet Education and Research Program, non-commercial. Credit shown with the layer: "Imagery © 2026 Planet Labs PBC" |
+| [PlanetScope](https://www.planet.com) surface reflectance, 3 m, eight bands: the three pictures of the pass of 10 January 2026 at 22:52 UTC (11 January, 11:52 New Zealand time), clipped to 174.42° to 174.64° east, 36.00° to 35.80° south | A natural-colour picture of the harbour entrance and the northern bay, as map tiles | Ordered and fetched once with `scripts/planet_order.py` (needs `PL_API_KEY`), into `data/planet/raw/`, never committed. `scripts/build_imagery.py` makes the tiles from them and needs no key | Planet Education and Research Program, non-commercial. Credit on the map while the layer is on: "Imagery © 2026 Planet Labs". Cited in About: "Planet Team (2026). Planet Application Program Interface: In Space for Life on Earth. San Francisco, CA. https://api.planet.com." |
 
 Things to know about it:
 
 - **Only what is made from the pictures is here.** `web/public/tiles/imagery.pmtiles` (2.3 MB) and its manifest are committed; Planet's files are not, and must not be.
-- **The credit's wording and the plan's fine print are the owner's reading**, with what the public terms say beside it in [imagery.md](imagery.md). Planet's attribution page could not be found on 3 December 2026.
+- **The credit's wording and what may be published are the owner's reading of the plan's own terms** (3 December 2026), which are behind a login: publication here is of the kind they allow, and section 5 gives the two lines above. [imagery.md](imagery.md) has it in full.
 - **The site does not depend on Planet.** The tiles are static files on this site. The browser never calls Planet.
 - **Nothing is worked out from the picture.** It is shown, and that is all.
 

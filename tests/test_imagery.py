@@ -388,7 +388,12 @@ def test_written_files_match_what_the_manifest_says(sky, built, tmp_path):
     assert made == json.loads((tmp_path / "imagery" / "manifest.json").read_text())
     assert made["schema"] == 1 and made["on_trial"] is True
     assert made["taken"] == "2026-01-10T22:52:31Z"
-    assert made["credit"] == "Imagery © 2026 Planet Labs PBC"
+    # The wording the plan's terms ask for, with the year the picture was taken.
+    assert made["credit"] == "Imagery © 2026 Planet Labs"
+    assert made["citation"] == (
+        "Planet Team (2026). Planet Application Program Interface: In Space for Life on "
+        "Earth. San Francisco, CA. https://api.planet.com."
+    )
     assert made["source"]["scenes"] == [scene.id for scene in sky.scenes]
     west, south, east, north = made["bounds"]
     assert west < lonlat(0, 0)[0] + 1e-4 and north > lonlat(0, 0)[1] - 1e-4
