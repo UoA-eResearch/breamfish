@@ -112,6 +112,23 @@ Sentinel-2 count found most boats (west 174.42, south -36.00, east 174.64, north
 about 440 km²). `planet_order.py days` lists the days on which one satellite's clear
 pictures cover that box: 15 between November 2025 and August 2026.
 
+What those pictures show, judged by eye by Claude, the AI assistant that ordered them,
+on 3 December 2026, and not yet counted by anything:
+
+- Boats at rest are plain to see, as bright spots a few pixels across: some thirty in
+  Urquharts Bay, most of them surely on moorings, and single boats on open water off
+  Busby Head. Sentinel-2 mostly missed boats like these.
+- Boats under way show their wakes, as before.
+- The sandbanks and the channel show through the water in the shallows.
+- Open water is patterned with slicks and sun glint, and the two pictures of the pass
+  differ in brightness where they join. A count has to cope with both.
+- The tide was rising, about 1.9 m at Marsden Point, between low water at 08:16 and
+  high at 14:32. Every picture has its time, so boats can be set against the tide;
+  they cannot be set against the time of day, which hardly varies.
+
+Planet had charged no quota for the order when it was fetched; how an order is charged
+is still to be seen.
+
 The count would be run again on those pictures by the same steps. Planet's terms, as
 the owner read them on 3 December 2026: under the education and research plan, things
 made from the pictures (map tiles, counts) may be published in an application such as
