@@ -146,8 +146,10 @@ Four more days and the Hen and Chickens were ordered afterwards and run through 
 same rules, unchanged. On two of the four the rules held and on two they failed, both
 times to sun glint: see [Four more days and the islands](#four-more-days-and-the-islands).
 The count was then mended for what those days broke, and every day run again: see
-[The count mended](#the-count-mended). The sections before those two describe
-11 January alone, with the rules as they first stood.
+[The count mended](#the-count-mended). One more day was then ordered and counted with
+nothing changed, as the test: see [A fresh day](#a-fresh-day-sunday-5-july-2026). The
+sections before those three describe 11 January alone, with the rules as they first
+stood.
 
 `scripts/planet_boats.py` is the trial. It ran on the three pictures of Sunday
 11 January 2026, 11:52 New Zealand time, on 3 December 2026:
@@ -485,7 +487,7 @@ three seasons, are far short of the 30 that the plan above asks for.
 On 3 December 2026, with the owner's agreement, the count was changed for what the
 fresh days broke, and each change was tried on all five days and the islands. From
 here on no day is a test on fresh pictures: the rules below were changed while looking
-at these days. The next day ordered is the test.
+at these days. The next day ordered is the test, and it follows this section.
 
 | Step | As first run | Mended |
 |---|---|---|
@@ -531,11 +533,11 @@ had not were looked at afresh. Water is the sum over a day's pictures.
 |---|---|---|---|---|---|
 | Sun 11 January 2026 | 390, then 390 | 164 | 156, 5, 3 | 160 | 153, 4, 3 |
 | Thu 6 November 2025 | 366, then 384 | 134 | 38, 90, 6 | 36 | 35, 1, 0 |
-| Sun 7 December 2025 | 82, then 398 | 62 | 47, 8, 7 | 74 | 63, 4, 7 |
+| Sun 7 December 2025 | 82, then 398 | 62 | 47, 8, 7 | 74 | 63, 5, 6 |
 | Sat 7 February 2026 | 362, then 415 | 80 | 74, 2, 4 | 122 | 115, 2, 5 |
 | Sun 14 June 2026 | 422, then 423 | 135 | 125, 10, 0 | 118 | 118, 0, 0 |
 | The islands, 14 June 2026 | 104, then 104 | 14 | 14, 0, 0 | 14 | 14, 0, 0 |
-| All | | 589 | 454, 115, 20 | 524 | 498, 11, 15 |
+| All | | 589 | 454, 115, 20 | 524 | 498, 12, 14 |
 
 So 77% of what the first run kept were boats by eye, and 95% of what the mended count
 keeps. It keeps 524: 360 at rest and 164 under way.
@@ -580,15 +582,17 @@ days lean the rules' way.
 
 **What is not mended.**
 
-- *Cloud.* There is no rule for it. One piece of cloud is kept as a boat on
-  7 February. Planet's own mask is no help at this size: it calls two of that day's
-  plain wakes cloud.
+- *Cloud.* There is no rule for it, and these days had almost none over the water.
+  Planet's own mask is no help at this size: it calls two of 7 February's plain wakes
+  cloud.
 - *Boats that are not white* are still dropped as ground. So was a ship of about
   150 m at anchor on 14 June. With the land file a ship is no longer taken for land,
   but nothing here is meant to count ships.
-- *The eleven false boats left*: four each on 11 January and 7 December (glint, the
-  edges of banks, white water), a wave breaking on a rock 78 m from land on
-  6 November, and on 7 February the cloud and one other.
+- *The twelve false boats left*: four on 11 January and five on 7 December (glint,
+  the edges of banks, white water), a wave breaking on a rock 78 m from land on
+  6 November, and two on 7 February. Two of the twelve are white water on rocks off
+  Ocean Beach. One was first written down as a piece of cloud and one as "can't
+  tell"; the fresh day, below, showed what they are.
 - *A new place has no land file* until several days of it are held, one of them
   without glint.
 - *The labels* are still the assistant's, from one look, and the same assistant
@@ -600,19 +604,65 @@ Sunday 11 January, 118 on Sunday 14 June, 115 on Saturday 7 February, 63 on Sund
 counts of the whole box, 7 December a poor one. A fine winter Sunday had three
 quarters of the boats of a summer holiday Sunday, and so did a summer Saturday.
 
+### A fresh day: Sunday 5 July 2026
+
+The test the last two sections ask for. On 3 December 2026 the owner agreed to one
+more day: Sunday 5 July 2026 at 10:24, three pictures, 522 km² by the script's
+estimate (Planet's quota figure still read 0 km² afterwards). It was chosen from the
+list before anything of it was seen: a winter Sunday, 100% clear, the cheapest. The
+count ran on it once, with the code as committed after the mend and the land file as
+built then, and nothing has been changed since.
+
+The tide at Marsden Point was 2.36 m, rising, 0.6 hours before high water. The count
+searched 367 km² of water. There was no glint: the rough-water rule dropped nothing.
+
+Every one of the 145 candidates was judged by eye, by the assistant, from its picture,
+with the rule's answer in view.
+
+| | Candidates | Boats | Not boats | Can't tell |
+|---|---|---|---|---|
+| Kept: 77 at rest, 8 under way | 85 | 79 | 5 | 1 |
+| Dropped: 25 at the shore, 19 as ground, 14 as surf, 2 as glint | 60 | 3 | 54 | 3 |
+
+- **93% of what was kept are boats by eye**, against 95% on the days the rules were
+  changed on. So the mend holds on a day it had not seen, on dark winter water without
+  glint. It says nothing yet about a fresh day with glint.
+- **All five false boats are white water.** Three are rocks awash off Ocean Beach,
+  170 to 350 m from land, with a swell breaking over them near high water. One is a
+  wave breaking 83 m off the same beach, just past the surf rule's 75 m. One is a
+  line of foam.
+- **Three boats were dropped**: one under way, dropped as glint; one at rest 42 m off
+  a beach, dropped as surf; one with a red-brown top, dropped as ground. These are
+  the costs already named.
+- **At rest against under way**: the rules and the eye agree on all 79, 74 at rest
+  and 5 under way.
+- 76 of the 79 boats were north of Busby Head, in the harbour, and 51 in mooring
+  fields. A winter Sunday at 10:24 had three boats outside the harbour.
+
+**The rocks are a new finding, and need more than one day to see.** The same three
+places off Ocean Beach hold a candidate on every one of the six days. When the rocks
+stand dry they are dropped as ground; when the sea breaks white over them they pass
+for boats. That is the Sentinel-2 count's check for fixed things, which the trial
+never had because it needs many days. With six days held it can be tried: a kept spot
+within 30 m of a spot dropped as ground on two or more other days. Run over the six
+days as a sum, not applied, it would drop five false boats (three here, one each on
+7 December and 7 February) and no boat. It was set while looking at this day, so this
+day cannot test it.
+
+**Boats by eye on 5 July**: 82 in the box, 79 kept and 3 dropped.
+
 ### What to do next
 
-1. **Order one fresh day and run the mended count on it untouched.** Every figure
-   above comes from days the rules were changed on. One winter day of the boats box
-   is about 550 km² by the script's estimate.
-2. **Have a person check a sample.** Every by-eye figure here was made by the
+1. **Have a person check a sample.** Every by-eye figure here was made by the
    assistant that wrote the rules.
+2. **Add the check for fixed things**, as set out above, and test it on the next day
+   ordered. It is the one change the fresh day asks for.
 3. **Choose days that will not have glint**, even now. The mended count no longer
    takes glint for boats, but it cannot count boats inside it: on 6 November a third
-   of the box's water was left out. Two ways, neither tried yet. Winter passes: of the 15
-   usable days listed, nine fall between 19 April and 19 August, when the sun is low.
-   Or summer days with little wind at the hour of the pass, from a wind record,
-   checked first against these five days.
+   of the box's water was left out. Winter passes are the safe choice: both winter
+   days held were dark from edge to edge. Of the 15 usable days listed, nine fall
+   between 19 April and 19 August. Summer days with little wind at the hour of the
+   pass, from a wind record, have not been tried.
 4. **A rule for cloud**, before a day with more of it is counted.
 5. **Then a smaller box on many days**, as before: a pattern of where boats anchor,
    or anything about the tide, needs some 30 days. Cut to the owner's anchoring areas
@@ -621,9 +671,9 @@ quarters of the boats of a summer holiday Sunday, and so did a summer Saturday.
    Each new box needs its own land file, so its first few days should be ordered
    together.
 
-The vision model has not been asked about the new days. On 11 January, shown eight
-examples, it knew rock and glint about as well as the rules. It would be a second
-opinion on the eleven false boats left and on the boats now dropped as glint or surf.
-That means copying the candidates' pictures of four more days to the cluster's private
+The vision model has not been asked about the days after 11 January. On that day,
+shown eight examples, it knew rock and glint about as well as the rules. It would be a
+second opinion on the false boats left and on the boats now dropped as glint or surf.
+That means copying the candidates' pictures of five more days to the cluster's private
 storage, which needs the owner's word first. The cluster's results container is public
 and must never hold the pictures.
