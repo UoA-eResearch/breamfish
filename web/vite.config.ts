@@ -8,11 +8,22 @@ import { defineConfig, type Connect, type Plugin } from "vite";
 //   uv run breamfish refresh        (writes ./data/published at the repo root)
 const dataDir = resolve(process.env.BREAMFISH_DATA_DIR ?? "../data", "published");
 
+// The aerial photo's archive is not committed: `breamfish aerial` fetches it into the
+// data directory's aerial/, and in production nginx serves it from there at /aerial/.
+// The map reads it a piece at a time, so a piece is what must be answered: 206.
+const aerialDir = resolve(process.env.BREAMFISH_DATA_DIR ?? "../data", "aerial");
+
+/** The file under a directory that a request names, or null if there is none. */
+function fileUnder(dir: string, url: string | undefined): string | null {
+  const name = normalize(decodeURIComponent((url ?? "/").split("?")[0])).replace(/^[/\\]+/, "");
+  const file = join(dir, name);
+  return file.startsWith(dir) && existsSync(file) && statSync(file).isFile() ? file : null;
+}
+
 function serveLocalData(): Plugin {
   const handler: Connect.NextHandleFunction = (req, res, next) => {
-    const name = normalize(decodeURIComponent((req.url ?? "/").split("?")[0])).replace(/^[/\\]+/, "");
-    const file = join(dataDir, name);
-    if (!file.startsWith(dataDir) || !existsSync(file) || !statSync(file).isFile()) {
+    const file = fileUnder(dataDir, req.url);
+    if (!file) {
       next();
       return;
     }
@@ -20,10 +31,47 @@ function serveLocalData(): Plugin {
     res.setHeader("Cache-Control", "no-cache");
     createReadStream(file).pipe(res);
   };
+  const aerial: Connect.NextHandleFunction = (req, res, next) => {
+    const file = fileUnder(aerialDir, req.url);
+    if (!file) {
+      // As nginx does: a missing archive is a 404, not the front page.
+      res.statusCode = 404;
+      res.end();
+      return;
+    }
+    const size = statSync(file).size;
+    res.setHeader("Content-Type", "application/octet-stream");
+    res.setHeader("Accept-Ranges", "bytes");
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
+    if (!range || (!range[1] && !range[2])) {
+      res.setHeader("Content-Length", size);
+      createReadStream(file).pipe(res);
+      return;
+    }
+    // "a-b", "a-" (to the end) or "-n" (the last n bytes).
+    const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+    if (start > end) {
+      res.statusCode = 416;
+      res.setHeader("Content-Range", `bytes */${size}`);
+      res.end();
+      return;
+    }
+    res.statusCode = 206;
+    res.setHeader("Content-Range", `bytes ${start}-${end}/${size}`);
+    res.setHeader("Content-Length", end - start + 1);
+    createReadStream(file, { start, end }).pipe(res);
+  };
   return {
     name: "breamfish-local-data",
-    configureServer: (server) => void server.middlewares.use("/data", handler),
-    configurePreviewServer: (server) => void server.middlewares.use("/data", handler),
+    configureServer: (server) => {
+      server.middlewares.use("/data", handler);
+      server.middlewares.use("/aerial", aerial);
+    },
+    configurePreviewServer: (server) => {
+      server.middlewares.use("/data", handler);
+      server.middlewares.use("/aerial", aerial);
+    },
   };
 }
 

@@ -32,6 +32,9 @@ export const fmtDay = (ms: number): string => dayFormat.format(ms).replace(",", 
 const dateFormat = new Intl.DateTimeFormat("en-NZ", { timeZone: TZ, day: "numeric", month: "long", year: "numeric" });
 /** A day with its year, for something that happened once: "11 January 2026". */
 export const fmtDate = (ms: number): string => dateFormat.format(ms);
+const monthFormat = new Intl.DateTimeFormat("en-NZ", { timeZone: TZ, month: "long", year: "numeric" });
+/** A month with its year, for something that took a while: "November 2023". */
+export const fmtMonth = (ms: number): string => monthFormat.format(ms);
 export const fmtWeekday = (ms: number): string => weekdayFormat.format(ms);
 
 /** One local calendar day of the forecast window. */
