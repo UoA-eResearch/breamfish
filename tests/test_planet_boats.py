@@ -39,10 +39,49 @@ def test_judge_keeps_a_plain_boat():
         ({"shore_m": 12.0}, "shore"),
         ({"white": 0.4}, "ground"),
         ({"peak": 0.025, "white": 1.1, "core_px": 200}, "glint"),
+        # Glint need not be dim: the patches of 6 November 2025 were not.
+        ({"peak": 0.09, "white": 1.1, "core_px": 200}, "glint"),
+        ({"shore_m": 50.0, "length_m": 60.0, "width_m": 15.0}, "surf"),
+        ({"shore_m": 50.0, "shift_m": 5.0}, "surf"),
     ],
 )
 def test_judge_drops_what_is_not_a_boat(changes, why):
     assert pb.judge(candidate(**changes)) == (False, why)
+
+
+def test_judge_keeps_a_small_still_boat_close_in_and_a_wake_further_out():
+    assert pb.judge(candidate(shore_m=50.0))[0]
+    assert pb.judge(candidate(shore_m=pb.SURF_M + 5.0, length_m=60.0, shift_m=5.0))[0]
+
+
+def test_rough_water_is_where_many_glints_lie_within_reach():
+    near = [(100.0 * i, 0.0) for i in range(pb.ROUGH_COUNT)]  # all within 2 km of each end
+    places = [(950.0, 0.0), (950.0, 2000.0), (-pb.ROUGH_M, 0.0)]
+    # The first has every glint within reach, the second none, the third just one.
+    assert pb.rough(places, near) == [True, False, False]
+    assert pb.rough(places, near[1:]) == [False, False, False]
+    assert pb.rough([], near) == []
+
+
+def test_finish_drops_a_boat_in_rough_water_and_keeps_one_in_a_mooring_field():
+    def at(x, y, **changes):
+        return {**candidate(**changes), "x": x, "y": y}
+
+    # Glint offshore counts towards rough water; rock at the shore does not.
+    glints = [at(20.0 * i, 0.0, white=0.5, shore_m=900.0) for i in range(pb.ROUGH_COUNT)]
+    rocks = [at(20.0 * i, 50_000.0, white=0.5, shore_m=40.0) for i in range(pb.ROUGH_COUNT)]
+    in_glint, by_rocks = at(200.0, 300.0), at(200.0, 50_300.0)
+    moored = [at(90_000.0 + 40.0 * i, 0.0) for i in range(pb.MOORING_COUNT)]
+    everything = [*glints, *rocks, in_glint, by_rocks, *moored]
+    pb.finish(everything)
+    assert (in_glint["boat"], in_glint["why_not"], in_glint["state"]) == (False, "rough", None)
+    assert (by_rocks["boat"], by_rocks["state"]) == (True, "rest")
+    assert all(c["boat"] and c["mooring_field"] for c in moored)
+    assert not by_rocks["mooring_field"]
+    # Judging again gives the same answer: nothing is left over from the first time.
+    pb.finish(everything)
+    assert in_glint["why_not"] == "rough"
+    assert "mooring_field" not in in_glint
 
 
 def test_judge_keeps_a_dim_boat_with_a_small_bright_middle():
@@ -54,6 +93,10 @@ def test_moving_by_wake_and_by_shift():
     assert pb.moving(candidate()) == "rest"
     assert pb.moving(candidate(length_m=150.0, width_m=30.0)) == "under way"
     assert pb.moving(candidate(shift_m=6.0)) == "under way"
+    # A short wake on dark winter water: twice as long as wide is enough.
+    assert pb.moving(candidate(length_m=40.0, width_m=20.0)) == "under way"
+    assert pb.moving(candidate(length_m=28.0, width_m=9.0)) == "rest"
+    assert pb.moving(candidate(shift_m=pb.SHIFT_M - 0.2)) == "rest"
     # Long but as wide: a big boat at rest, not a wake.
     assert pb.moving(candidate(length_m=45.0, width_m=30.0)) == "rest"
 
@@ -212,3 +255,130 @@ def test_a_rock_with_plants_is_ground():
     spots, _ = pb.find_spots(bands, valid)
     assert len(spots) == 1
     assert pb.judge(spots[0]) == (False, "ground")
+
+
+def glinting(seed: int = 4):
+    """The picture() with a wide patch of sun glint out on the water, as bright as land."""
+    bands, valid = picture(seed)
+    rng = np.random.default_rng(seed + 100)
+    bands[:, 40:170, 70:190] = 0.09 + rng.normal(0, 0.004, (8, 130, 120))
+    return bands, valid
+
+
+def land_file(shape=(200, 200)):
+    known = np.full(shape, pb.WATER, np.uint8)
+    known[:, :40] = pb.LAND
+    return known
+
+
+def test_glint_is_land_to_one_picture_and_water_with_the_land_file():
+    bands, valid = glinting()
+    add_boat(bands, 100, 130)
+    alone, about_alone = pb.find_spots(bands, valid)
+    assert alone == []
+    spots, about = pb.find_spots(bands, valid, land_file())
+    assert [(round(s["row"]), round(s["col"])) for s in spots] == [(100, 130)]
+    assert pb.judge(spots[0]) == (True, "")
+    assert about["open_water_km2"] > about_alone["open_water_km2"]
+
+
+def test_a_bank_that_dries_is_land_only_when_the_picture_shows_it():
+    bands, valid = picture(5)
+    known = land_file()
+    known[80:120, 100:140] = pb.DRIES
+    covered, _, _ = pb.water_and_shore(bands[pb.NIR], valid, known)
+    assert covered[100, 120]  # high water: the bank is under it
+    bands[:, 80:120, 100:140] = 0.2
+    dry, open_water, far = pb.water_and_shore(bands[pb.NIR], valid, known)
+    assert not dry[100, 120]
+    assert far[100, 150] == pytest.approx(11 * pb.PX_M)
+    assert not open_water[100, 142]  # within SHORE_M of the dry bank
+    # Where the land file calls it water, a patch as bright is glint, and stays water.
+    assert pb.water_and_shore(bands[pb.NIR], valid, land_file())[0][100, 120]
+
+
+def test_where_the_land_file_saw_nothing_the_picture_decides():
+    bands, valid = picture(6)
+    known = np.full((200, 200), pb.UNSEEN, np.uint8)
+    with_file = pb.water_and_shore(bands[pb.NIR], valid, known)
+    without = pb.water_and_shore(bands[pb.NIR], valid)
+    assert all(np.array_equal(a, b) for a, b in zip(with_file, without, strict=True))
+    assert not with_file[0][100, 20]
+    assert with_file[0][100, 120]
+
+
+def write_picture(folder: Path, name: str, bands, west=300_000.0, north=6_000_000.0) -> None:
+    """One picture of an order as Planet delivers it: the bands, its mask and its record."""
+    import rasterio
+    from rasterio.transform import from_origin
+
+    folder.mkdir(parents=True, exist_ok=True)
+    stored = np.round(bands / pb.REFLECTANCE).astype(np.uint16)
+    about = {
+        "driver": "GTiff",
+        "height": stored.shape[1],
+        "width": stored.shape[2],
+        "crs": "EPSG:32760",
+        "transform": from_origin(west, north, pb.PX_M, pb.PX_M),
+    }
+    path = folder / f"{name}_3B_AnalyticMS_SR_8b_clip_file_format.tif"
+    with rasterio.open(path, "w", count=8, dtype="uint16", nodata=0, **about) as dst:
+        dst.write(stored)
+    with rasterio.open(
+        folder / f"{name}_3B_udm2_clip_file_format.tif", "w", count=1, dtype="uint8", **about
+    ) as dst:
+        dst.write(np.ones(stored.shape[1:], np.uint8), 1)
+    (folder / f"{name}_metadata.json").write_text(
+        '{"properties": {"acquired": "2026-01-10T22:52:29Z"}}'
+    )
+
+
+def test_build_land_tells_land_from_a_drying_bank_and_from_a_day_of_glint(tmp_path):
+    import rasterio
+
+    high, _ = picture(7)
+    low, _ = picture(8)
+    low[:, 85:110, 105:135] = 0.2  # a bank, dry at low water: 2% of the water
+    shining, _ = glinting(9)
+    for name, bands in (("high", high), ("low", low), ("shining", shining)):
+        write_picture(tmp_path / name, name, bands)
+    about = pb.build_land(
+        [tmp_path / "high", tmp_path / "low", tmp_path / "shining"], tmp_path / "land.tif"
+    )
+    assert [day["clean"] for day in about["days"]] == [True, True, False]
+    with rasterio.open(tmp_path / "land.tif") as src:
+        land = src.read(1)
+    assert land[100, 20] == pb.LAND
+    assert land[100, 120] == pb.DRIES
+    assert land[60, 160] == pb.WATER  # in the glint of the third day, and not on the bank
+    assert land[150, 120] == pb.WATER
+    assert int((land == pb.DRIES).sum()) == 25 * 30
+
+
+def test_scan_counts_a_boat_once_where_two_pictures_overlap(tmp_path):
+    # Two pictures of one pass, the second 240 m to the east: they share 360 m.
+    left, _ = picture(10)
+    right = 0.02 + np.random.default_rng(11).normal(0, 0.002, (8, 200, 200)).astype(np.float32)
+    add_boat(left, 100, 100)  # in the left picture alone
+    add_boat(left, 60, 140)  # in both, well inside the left one
+    add_boat(right, 60, 60)
+    add_boat(right, 150, 150)  # in the right picture alone
+    # In both, and found by both: it starts inside the part of the left picture that is
+    # searched, and its middle lies just outside the part taken as covered. The right
+    # picture, a moment later, has it a pixel on.
+    add_boat(left, 150, 184)
+    add_boat(right, 151, 105)
+    order = tmp_path / "order"
+    write_picture(order, "a_left", left)
+    write_picture(order, "b_right", right, west=300_000.0 + 80 * pb.PX_M)
+    record = pb.scan(order, tmp_path / "out", None)
+    assert [scene["candidates"] for scene in record["scenes"]] == [3, 1]
+    boats = sorted(
+        (int((c["x"] - 300_000.0) // pb.PX_M), int((6_000_000.0 - c["y"]) // pb.PX_M))
+        for c in record["candidates"]
+        if c["boat"]
+    )
+    assert boats == [(100, 100), (140, 60), (184, 150), (230, 150)]
+    assert all(
+        (tmp_path / "out" / "chips" / f"{c['id']}.png").exists() for c in record["candidates"]
+    )

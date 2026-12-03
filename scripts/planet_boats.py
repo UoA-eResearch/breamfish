@@ -1,28 +1,35 @@
 #!/usr/bin/env python3
 """A trial: count the boats in one day's PlanetScope pictures of the bay.
 
-    uv run python scripts/planet_boats.py scan ORDER_DIR OUT_DIR
+    uv run python scripts/planet_boats.py land LAND.tif ORDER_DIR ORDER_DIR ...
+    uv run python scripts/planet_boats.py scan ORDER_DIR OUT_DIR --land LAND.tif
+    uv run python scripts/planet_boats.py judge OUT_DIR
     uv run python scripts/planet_boats.py sheet OUT_DIR --sample 60
     uv run python scripts/planet_boats.py compare OUT_DIR
     uv run python scripts/planet_boats.py tide TIDES.csv 2026-01-10T22:52:29Z
 
-`scan` reads every eight-band picture in ORDER_DIR (data/planet/raw/<order>/PSScene),
-finds what might be boats, judges each one, and writes OUT_DIR/candidates.json and a
-small colour picture of each under OUT_DIR/chips/. `sheet` lays a random sample of the
+`land` reads several days' pictures and writes the land file: where the land is, and
+which banks the tide covers (build_land()). `scan` reads every eight-band picture in
+ORDER_DIR (data/planet/raw/<order>/PSScene), finds what might be boats, judges each
+one, and writes OUT_DIR/candidates.json and a small colour picture of each under
+OUT_DIR/chips/. Without --land it takes the land from the day's own pictures, which
+fails on a day of sun glint. `judge` judges a scan's candidates again after a rule
+has changed, without reading the pictures. `sheet` lays a random sample of the
 kept and of the dropped candidates out as two sheets of pictures, for judging by eye.
 `compare` sets the boats against the Sentinel-2 layer's squares. `tide` says where a
 moment fell in the tide at Marsden Point, from one of LINZ's yearly tables (the
 pipeline keeps this year's in data/cache/).
 
-OUT_DIR belongs under data/planet/, which git ignores: the pictures cut from an order
-are not for this repo (docs/boats.md, "Counting boats in the 3 m pictures").
+OUT_DIR and LAND.tif belong under data/planet/, which git ignores: what is cut from
+an order is not for this repo (docs/boats.md, "Counting boats in the 3 m pictures").
 
 It follows the Sentinel-2 count (the cluster repository's boats-scan.py and
 boats-map.py), changed for pixels of 3 m instead of 10 m:
 
-  water      Planet's pictures come with a cloud mask but no map of water. Water here
-             is where near-infrared reflectance is under LAND_NIR; anything brighter
-             and larger than LAND_PX pixels is land.
+  water      Planet's pictures come with a cloud mask but no map of water. In one
+             picture, land is what is brighter than LAND_NIR in near-infrared over
+             more than LAND_PX pixels. Sun glint is that bright too, so the land file
+             is made from several days: land is what every day shows as land.
   shore      SHORE_M from land, not 200 m: a mixed pixel is 3 m wide, not 10 m, and
              boats moor and anchor close in.
   spots      brighter than the water within about 100 m, by SEED_SIGMA times how much
@@ -31,14 +38,19 @@ boats-map.py), changed for pixels of 3 m instead of 10 m:
              the water from one part of a picture to the next.
   judge      at 10 m a boat is a pixel or two and a vision model looked at each
              picture. At 3 m a boat has a size and a shape, and the rules in judge()
-             are enough for a trial. They were set by looking at pictures of the
-             candidates, and checked on a random sample (docs/boats.md).
+             and rough() are enough for a trial. They were set by looking at
+             pictures of the candidates (docs/boats.md).
   rest       a boat with a wake longer than WAKE_M, or whose bright spot sits in a
              different place in bands taken a moment apart, is under way. The rest
              are at rest or moving too slowly to tell.
+  once       pictures of one pass overlap. A place is searched in the first picture
+             that covers it, and a spot within SAME_M of one already found in
+             another picture is the same boat.
 
-Every figure below is a judgement made on the pass of 11 January 2026, the one day
-this has been run on. numpy, scipy and rasterio are in the dev group.
+Every figure below is a judgement. The first were made on the pass of 11 January
+2026; those for glint, surf, rough water and wakes were changed after four more days
+(docs/boats.md, "The count mended"), so no day here is a test on fresh pictures.
+numpy, scipy and rasterio are in the dev group.
 """
 
 from __future__ import annotations
@@ -62,9 +74,11 @@ BANDS = ("coastal_blue", "blue", "green_i", "green", "yellow", "red", "rededge",
 NIR, RED, GREEN, BLUE = 7, 5, 3, 1
 
 # Water and shore.
-LAND_NIR = 0.06  # water is darker than this in near-infrared, sun glint included
+LAND_NIR = 0.06  # water is darker than this in near-infrared, on a day without sun glint
 LAND_PX = 400  # 3,600 m2: larger than any boat this is meant to count
 SHORE_M = 30
+LAND, WATER, DRIES, UNSEEN = 1, 0, 2, 255  # what the land file holds
+CLEAN_SHARE = 0.03  # see build_land()
 
 # Spots.
 BLOCK_PX = 32  # the water around a spot is judged in blocks of about 100 m
@@ -77,18 +91,23 @@ MAX_PX = 1500  # a spot larger than this is a ship, a slick edge or surf, not a 
 # The judge.
 MIN_PX = 3  # 27 m2
 GROUND_WHITE = 1.0  # see judge()
-GLINT_PEAK = 0.038
 GLINT_WHITE = 1.3
 HULL_PX = 30  # 270 m2: the bright middle of a boat, blurred by the camera, is no larger
+SURF_M = 75  # see judge()
+ROUGH_M = 1000  # see rough()
+ROUGH_COUNT = 20
+ROUGH_SHORE_M = 100
 
 # At rest or under way.
 WAKE_M = 30.0
-WAKE_RATIO = 3.0
-SHIFT_M = 2.5  # how far the spot moves between the first and last band; see band_shift()
+WAKE_RATIO = 1.8
+SHIFT_M = 3.0  # how far the spot moves between the first and last band; see band_shift()
 # The order the bands are taken in, as places in BANDS: blue first, coastal blue last.
 # Measured here, not read from Planet: on 11 January 2026 every boat with a wake had its
 # bright spot strung out along its track in this order, green ahead of red and blue.
 TIME_ORDER = (1, 5, 2, 3, 4, 6, 7, 0)
+
+SAME_M = 30.0  # two pictures of a pass are about 2 s apart: a fast boat moves 20 m
 
 CHIP_PX = 64  # 192 m across
 CHIP_ZOOM = 4
@@ -112,15 +131,21 @@ def judge(c: dict) -> tuple[bool, str]:
               (white under GROUND_WHITE). Rock, sand, shell banks and plants are like
               that; white paint and white water stand out more in the visible. It
               also drops a boat with a red or dark top.
-      glint   dim (under GLINT_PEAK), barely brighter in the visible bands than in
-              near-infrared (under GLINT_WHITE, as a mirror of the sun is), and with
-              no small bright middle (more than HULL_PX pixels at half its peak or
-              more): sunlight off the rougher water along the edge of a slick.
+      glint   barely brighter in the visible bands than in near-infrared (under
+              GLINT_WHITE, as a mirror of the sun is), and with no small bright
+              middle (more than HULL_PX pixels at half its peak or more): sunlight
+              off ruffled water. Until the second run this also asked for the spot
+              to be dim; the patches of 6 November 2025 were not.
+      surf    within SURF_M of land, and long (WAKE_M or more) or sitting in a
+              different place from band to band. A wave breaking on a beach is both.
+              So is a boat making a wake that close in, which is rare, and a large
+              vessel lying at a wharf, which this drops.
 
-    The Sentinel-2 count's other checks have no like here yet. Its near-infrared
-    floor is the floor the spots are found at (SEED_FLOOR). Its cloud and rough-sea
-    checks had nothing to act on: the one day was cloudless and calm. Its check for
-    fixed things needs many days.
+    One more check needs the other candidates, and is made by rough(). The
+    Sentinel-2 count's other checks have no like here yet. Its near-infrared floor is
+    the floor the spots are found at (SEED_FLOOR). Its cloud check has none: Planet's
+    cloud mask calls some wakes cloud and misses some small clouds. Its check for fixed
+    things needs many days.
     """
     if c["px"] < MIN_PX:
         return False, "small"
@@ -128,9 +153,29 @@ def judge(c: dict) -> tuple[bool, str]:
         return False, "shore"
     if c["white"] < GROUND_WHITE:
         return False, "ground"
-    if c["peak"] < GLINT_PEAK and c["white"] < GLINT_WHITE and c["core_px"] > HULL_PX:
+    if c["white"] < GLINT_WHITE and c["core_px"] > HULL_PX:
         return False, "glint"
+    if c["shore_m"] < SURF_M and (c["length_m"] >= WAKE_M or c["shift_m"] >= SHIFT_M):
+        return False, "surf"
     return True, ""
+
+
+def rough(places: list[tuple[float, float]], glints: list[tuple[float, float]]) -> list[bool]:
+    """Which places lie in water too ruffled to tell a boat from glint.
+
+    glints are the places of the spots already dropped as ground or glint and more
+    than ROUGH_SHORE_M from land: out there they are sunlight on rough water, not
+    rock. A place with ROUGH_COUNT or more of them within ROUGH_M is rough. Both
+    figures were set on two days and are no more than that: on 6 November 2025 the
+    patches of glint that judge() let through had 29 or more such neighbours, and on
+    7 December 2025, when the whole bay shone, no boat had more than 12. A first try
+    (5 within 500 m) took a mooring field's dark-hulled boats for glint and dropped
+    nine boats beside them. This is the Sentinel-2 count's rough-sea check.
+    """
+    return [
+        sum(1 for gx, gy in glints if math.hypot(gx - x, gy - y) <= ROUGH_M) >= ROUGH_COUNT
+        for x, y in places
+    ]
 
 
 def moving(c: dict) -> str:
@@ -313,20 +358,137 @@ def against_squares(boats: list[dict], squares: list[dict], box: tuple) -> dict:
 # ---- reading the pictures --------------------------------------------------------
 
 
-def water_and_shore(nir, valid):
-    """(water, open water) for one picture: see the module's notes on water and shore."""
+def large_and_bright(nir, valid):
+    """Land as one picture shows it: brighter than LAND_NIR over more than LAND_PX pixels."""
     import numpy as np
     from scipy import ndimage
 
     bright = valid & (nir >= LAND_NIR)
     lab, n = ndimage.label(bright, structure=np.ones((3, 3)))
     sizes = ndimage.sum(bright, lab, range(1, n + 1)) if n else np.array([])
-    land = np.isin(lab, np.nonzero(sizes > LAND_PX)[0] + 1)
+    return np.isin(lab, np.nonzero(sizes > LAND_PX)[0] + 1)
+
+
+def water_and_shore(nir, valid, known=None):
+    """(water, open water, distance to land) for one picture.
+
+    known is the land file's word on each pixel (LAND, DRIES, WATER or UNSEEN), or None
+    when there is no land file. With it, land is LAND, and DRIES where this picture
+    shows land too. Without it, and where it is UNSEEN, land is what this picture shows:
+    see the module's notes on water and shore.
+    """
+    import numpy as np
+    from scipy import ndimage
+
+    land = large_and_bright(nir, valid)
+    if known is not None:
+        land = np.where(known == UNSEEN, land, (known == LAND) | ((known == DRIES) & land))
     water = valid & ~land
     # Distance to land, and to the edge of the picture, where nothing can be judged.
     far = ndimage.distance_transform_edt(~land) * PX_M
     inside = ndimage.binary_erosion(valid, iterations=BLOCK_PX // 2)
     return water, water & inside & (far >= SHORE_M), far
+
+
+def build_land(order_dirs: list[Path], out_path: Path) -> dict:
+    """Write the land file from several days' pictures, and say what went into it.
+
+    Sun glint can make a whole bay brighter than LAND_NIR on one day, and that day's
+    picture then takes the sea for land. Land is bright in near-infrared every day;
+    water is dark on any day without glint. Each folder is one day. A pixel is
+
+      LAND    if it was at LAND_NIR or over on every day that saw it, over more than
+              LAND_PX pixels together;
+      DRIES   if it is not LAND but one of the days without glint shows it as land:
+              a bank or a beach that the tide covers on another day;
+      WATER   otherwise.
+
+    A day is without glint if under CLEAN_SHARE of what is not LAND looks like land on
+    it. On the five days this was set on, the share was 1.3% and 1.5% (the second at
+    low water, with the banks dry) on the two days the eye calls clean, and 4.4%, 8.4%
+    and 72% on the others. scan takes DRIES for land only where the picture in hand shows
+    it as land too. The file is made from ordered pictures: keep it under data/planet/.
+    """
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+    from rasterio.warp import Resampling, reproject
+
+    days = [sorted(d.glob("*_AnalyticMS_SR_8b_*.tif")) for d in order_dirs]
+    paths = [p for day in days for p in day]
+    if not paths or not all(days):
+        raise SystemExit("a folder has no eight-band pictures")
+    with rasterio.open(paths[0]) as first:
+        crs = first.crs
+    west = south = math.inf
+    east = north = -math.inf
+    for path in paths:
+        with rasterio.open(path) as src:
+            if src.crs != crs:
+                raise SystemExit(f"{path.name} is on another projection")
+            west, south = min(west, src.bounds.left), min(south, src.bounds.bottom)
+            east, north = max(east, src.bounds.right), max(north, src.bounds.top)
+    width, height = math.ceil((east - west) / PX_M), math.ceil((north - south) / PX_M)
+    transform = from_origin(west, north, PX_M, PX_M)
+
+    mosaics = []  # one near-infrared picture a day, 0 where the day saw nothing
+    for day in days:
+        mosaic = np.zeros((height, width), np.uint16)
+        for path in day:
+            seen = np.zeros((height, width), np.uint16)
+            with rasterio.open(path) as src:
+                reproject(
+                    rasterio.band(src, NIR + 1),
+                    seen,
+                    dst_transform=transform,
+                    dst_crs=crs,
+                    resampling=Resampling.nearest,
+                )
+            mosaic = np.where(mosaic == 0, seen, mosaic)
+        mosaics.append(mosaic)
+    darkest = np.zeros((height, width), np.uint16)
+    for mosaic in mosaics:
+        darkest = np.where((mosaic > 0) & ((darkest == 0) | (mosaic < darkest)), mosaic, darkest)
+    valid = darkest > 0
+    land = large_and_bright(darkest * REFLECTANCE, valid)
+
+    dries = np.zeros_like(land)
+    about_days = []
+    for folder, mosaic in zip(order_dirs, mosaics, strict=True):
+        seen = mosaic > 0
+        shows = large_and_bright(mosaic * REFLECTANCE, seen) & ~land
+        share = float(shows.sum()) / max(int((seen & ~land).sum()), 1)
+        clean = share < CLEAN_SHARE
+        if clean:
+            dries |= shows
+        about_days.append({"folder": str(folder), "share": round(share, 3), "clean": clean})
+
+    out = np.full((height, width), UNSEEN, np.uint8)
+    out[valid] = WATER
+    out[dries] = DRIES
+    out[land] = LAND
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with rasterio.open(
+        out_path,
+        "w",
+        driver="GTiff",
+        width=width,
+        height=height,
+        count=1,
+        dtype="uint8",
+        crs=crs,
+        transform=transform,
+        nodata=UNSEEN,
+        compress="deflate",
+    ) as dst:
+        dst.write(out, 1)
+    square_km = PX_M**2 / 1e6
+    return {
+        "days": about_days,
+        "land_km2": round(float(land.sum()) * square_km, 1),
+        "dries_km2": round(float(dries.sum()) * square_km, 1),
+        "water_km2": round(float((valid & ~land & ~dries).sum()) * square_km, 1),
+    }
 
 
 def background(nir, water):
@@ -360,16 +522,17 @@ def background(nir, water):
     return full_level.astype(np.float32), full_spread.astype(np.float32)
 
 
-def find_spots(bands, valid) -> tuple[list[dict], dict]:
+def find_spots(bands, valid, known=None) -> tuple[list[dict], dict]:
     """Every candidate in one picture, measured, and a few figures about the picture.
 
-    bands is the picture as reflectance, eight layers. Positions are in pixels.
+    bands is the picture as reflectance, eight layers. Positions are in pixels. known
+    is the land file read onto the picture's pixels, if there is one.
     """
     import numpy as np
     from scipy import ndimage
 
     nir = bands[NIR]
-    water, open_water, far = water_and_shore(nir, valid)
+    water, open_water, far = water_and_shore(nir, valid, known)
     level, spread = background(nir, water)
     above = np.where(valid, nir - level, 0.0)
     seed = open_water & (above > np.maximum(SEED_FLOOR, SEED_SIGMA * spread))
@@ -474,10 +637,15 @@ def chip(bands, row: float, col: float):
     return img.repeat(CHIP_ZOOM, axis=0).repeat(CHIP_ZOOM, axis=1)
 
 
-def scan(order_dir: Path, out_dir: Path, box: tuple[float, float, float, float] | None) -> dict:
+def scan(
+    order_dir: Path,
+    out_dir: Path,
+    box: tuple[float, float, float, float] | None,
+    land_path: Path | None = None,
+) -> dict:
     import numpy as np
     import rasterio
-    from rasterio.warp import transform, transform_bounds
+    from rasterio.warp import Resampling, reproject, transform, transform_bounds
     from rasterio.windows import Window, from_bounds
 
     paths = sorted(order_dir.glob("*_AnalyticMS_SR_8b_*.tif"))
@@ -516,12 +684,29 @@ def scan(order_dir: Path, out_dir: Path, box: tuple[float, float, float, float] 
         valid = raw[NIR] > 0
         bands = raw.astype(np.float32) * REFLECTANCE
         del raw
-        spots, about = find_spots(bands, valid)
+        known = None
+        if land_path:
+            known = np.full(valid.shape, UNSEEN, np.uint8)
+            with rasterio.open(land_path) as src:
+                reproject(
+                    rasterio.band(src, 1),
+                    known,
+                    dst_transform=tr,
+                    dst_crs=crs,
+                    dst_nodata=UNSEEN,
+                    resampling=Resampling.nearest,
+                )
+        spots, about = find_spots(bands, valid, known)
         kept_here = 0
         for spot in spots:
-            x, y = tr * (spot["col"] + 0.5, spot["row"] + 0.5)
-            # Counted once: by the first picture that covers the place.
-            if any(covers(x, y) for covers in earlier):
+            x, y = tr @ (spot["col"] + 0.5, spot["row"] + 0.5)
+            # Counted once: by the first picture that covers the place. A picture looks
+            # for spots a little nearer its edge than it is taken to cover, so a spot
+            # already found within SAME_M by an earlier picture is the same one too.
+            if any(covers(x, y) for covers in earlier) or any(
+                c["scene"] != scene_id and math.hypot(c["x"] - x, c["y"] - y) <= SAME_M
+                for c in candidates
+            ):
                 continue
             lon, lat = transform(crs, "EPSG:4326", [x], [y])
             spot.update(
@@ -564,7 +749,7 @@ def _cover(valid, tr):
     inverse = ~tr
 
     def covers(x: float, y: float) -> bool:
-        col, row = inverse * (x, y)
+        col, row = inverse @ (x, y)
         r, c = int(row) // 4, int(col) // 4
         return 0 <= r < small.shape[0] and 0 <= c < small.shape[1] and bool(np.asarray(small)[r, c])
 
@@ -575,6 +760,17 @@ def finish(candidates: list[dict]) -> None:
     """The judge, at rest or under way, and the mooring fields, written into each candidate."""
     for c in candidates:
         c["boat"], c["why_not"] = judge(c)
+        c.pop("mooring_field", None)
+    glints = [
+        (c["x"], c["y"])
+        for c in candidates
+        if c["why_not"] in ("ground", "glint") and c["shore_m"] >= ROUGH_SHORE_M
+    ]
+    kept = [c for c in candidates if c["boat"]]
+    for c, is_rough in zip(kept, rough([(c["x"], c["y"]) for c in kept], glints), strict=True):
+        if is_rough:
+            c["boat"], c["why_not"] = False, "rough"
+    for c in candidates:
         c["state"] = moving(c) if c["boat"] else None
     rest = [c for c in candidates if c["boat"] and c["state"] == "rest"]
     for c, field in zip(rest, mooring_fields([(c["x"], c["y"]) for c in rest]), strict=True):
@@ -616,6 +812,12 @@ def main(argv: list[str]) -> None:
     p.add_argument("order_dir", type=Path)
     p.add_argument("out_dir", type=Path)
     p.add_argument("--box", type=float, nargs=4, metavar=("WEST", "SOUTH", "EAST", "NORTH"))
+    p.add_argument("--land", type=Path, help="the land file made by the land command")
+    p = sub.add_parser("land")
+    p.add_argument("out", type=Path, help="where to write it, under data/planet/")
+    p.add_argument("order_dirs", type=Path, nargs="+", help="PSScene folders of several days")
+    p = sub.add_parser("judge", help="judge the candidates of a scan again, without the pictures")
+    p.add_argument("out_dir", type=Path)
     p = sub.add_parser("sheet")
     p.add_argument("out_dir", type=Path)
     p.add_argument("--sample", type=int, default=60)
@@ -643,7 +845,17 @@ def main(argv: list[str]) -> None:
             when = dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
             print(text, json.dumps(tide_stage(events, when)))
     elif args.command == "scan":
-        record = scan(args.order_dir, args.out_dir, tuple(args.box) if args.box else None)
+        box = tuple(args.box) if args.box else None
+        record = scan(args.order_dir, args.out_dir, box, args.land)
+        boats = [c for c in record["candidates"] if c["boat"]]
+        print(f"{len(record['candidates'])} candidates, {len(boats)} kept as boats")
+    elif args.command == "land":
+        print(json.dumps(build_land(args.order_dirs, args.out)))
+    elif args.command == "judge":
+        path = args.out_dir / "candidates.json"
+        record = json.loads(path.read_text())
+        finish(record["candidates"])
+        path.write_text(json.dumps(record, indent=1))
         boats = [c for c in record["candidates"] if c["boat"]]
         print(f"{len(record['candidates'])} candidates, {len(boats)} kept as boats")
     else:

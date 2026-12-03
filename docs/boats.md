@@ -145,7 +145,9 @@ The map layer is unchanged, and still made from Sentinel-2 alone.
 Four more days and the Hen and Chickens were ordered afterwards and run through the
 same rules, unchanged. On two of the four the rules held and on two they failed, both
 times to sun glint: see [Four more days and the islands](#four-more-days-and-the-islands).
-The sections before that one describe 11 January alone.
+The count was then mended for what those days broke, and every day run again: see
+[The count mended](#the-count-mended). The sections before those two describe
+11 January alone, with the rules as they first stood.
 
 `scripts/planet_boats.py` is the trial. It ran on the three pictures of Sunday
 11 January 2026, 11:52 New Zealand time, on 3 December 2026:
@@ -427,7 +429,9 @@ broke more than 30 m out from the sand, and breaking waves move, so they show th
 coloured fringe of a boat under way. No rule looks for surf. Of the 63 dropped on
 14 June, three were boats (one with a wake, dropped as glint; one red; one dim) and
 one was a ship of about 150 m at anchor. Of the 20 dropped on 7 February, two were
-boats, neither of them white. At the islands every one of the 14 kept was a boat, and
+boats, neither of them white. (7 February was not as sound as it looked: the mended
+count found 41 more boats there, on water the first mask had taken for land.) At the
+islands every one of the 14 kept was a boat, and
 the 20 dropped at the shore were rock and one cloud; the 47 dropped as ground there
 were not looked at.
 
@@ -469,33 +473,157 @@ low sun cannot reach a camera looking straight down unless the sea is very rough
 14 June, 74 on Saturday 7 February, 38 on Thursday 6 November west of the glint, and
 47 on Sunday 7 December in the part that was searched. The last two are not counts of
 the box. A fine winter Sunday had four fifths of the boats of a summer holiday Sunday.
+These are the first run's figures; the mended count's are in the next section.
 
 **The tide** now has five points: near low (14 June), 3.3 hours after high
 (6 November), 1.8 hours after high (7 December), 2.7 hours before high (11 January)
 and high water (7 February). Nothing can be read from them. Three usable days, in
 three seasons, are far short of the 30 that the plan above asks for.
 
+### The count mended
+
+On 3 December 2026, with the owner's agreement, the count was changed for what the
+fresh days broke, and each change was tried on all five days and the islands. From
+here on no day is a test on fresh pictures: the rules below were changed while looking
+at these days. The next day ordered is the test.
+
+| Step | As first run | Mended |
+|---|---|---|
+| Water | each picture's own near-infrared, under 0.06 | a land file made from all five days |
+| Glint | dim, barely whiter than ground, no small bright middle | the same without "dim": the patches of 6 November were bright |
+| Rough water | no rule | dropped where 20 or more spots already dropped as ground or glint, each over 100 m from land, lie within 1 km |
+| Surf | no rule | dropped within 75 m of land if 30 m long or more, or shifted 3 m or more between bands |
+| Under way | a wake 30 m long and 3 times its width, or a shift of 2.5 m | 1.8 times its width, or a shift of 3 m |
+| Counted once | by the first picture that covers the place | and a spot within 30 m of one found in another picture is the same boat |
+
+```bash
+uv run python scripts/planet_boats.py land data/planet/land.tif data/planet/raw/<order>/PSScene ...
+uv run python scripts/planet_boats.py scan data/planet/raw/<order>/PSScene data/planet/boats/<day> --land data/planet/land.tif
+uv run python scripts/planet_boats.py judge data/planet/boats/<day>
+```
+
+**The land file** is what mended the water mask. Glint is as bright as land in
+near-infrared, but only on some days; land is bright on every day. So `land` reads
+every day's pictures (one folder a day) and writes one file at 3 m:
+
+- *land*: bright on every day that saw the place;
+- *dries*: not that, but shown as land by a day without glint. These are banks and
+  beaches the tide covers. `scan` takes them for land only where the picture in hand
+  shows land too;
+- *water*: the rest, however bright one day makes it.
+
+A day is without glint if under 3% of what is not land looks like land on it. The
+share was 1.3% on 11 January and 1.5% on 14 June (at low water, with the banks dry),
+and 4.4%, 8.4% and 72% on 6 November, 7 February and 7 December. The file has
+119.4 km² of land, 8.2 km² that dries and 313.5 km² of water. It is made from ordered
+pictures, so it stays under `data/planet/` and is not in this repo. The islands were
+scanned without one: only one day of them is held, and it had no glint.
+
+Two other ways were tried first and dropped. Tests on colour (near-infrared against
+green, and against red) all failed where the glint was strong. A land file without the drying class lost 21 boats over the banks on two days:
+dry sand counted as water and made the water around it look bright.
+
+**The result**, against the same by-eye labels, kept by place so that they follow a
+boat from one run to the next. The 74 candidates the mended count kept that the first
+had not were looked at afresh. Water is the sum over a day's pictures.
+
+| Day | Water searched, km² | First run: kept | Boats, not boats, can't tell | Mended: kept | Boats, not boats, can't tell |
+|---|---|---|---|---|---|
+| Sun 11 January 2026 | 390, then 390 | 164 | 156, 5, 3 | 160 | 153, 4, 3 |
+| Thu 6 November 2025 | 366, then 384 | 134 | 38, 90, 6 | 36 | 35, 1, 0 |
+| Sun 7 December 2025 | 82, then 398 | 62 | 47, 8, 7 | 74 | 63, 4, 7 |
+| Sat 7 February 2026 | 362, then 415 | 80 | 74, 2, 4 | 122 | 115, 2, 5 |
+| Sun 14 June 2026 | 422, then 423 | 135 | 125, 10, 0 | 118 | 118, 0, 0 |
+| The islands, 14 June 2026 | 104, then 104 | 14 | 14, 0, 0 | 14 | 14, 0, 0 |
+| All | | 589 | 454, 115, 20 | 524 | 498, 11, 15 |
+
+So 77% of what the first run kept were boats by eye, and 95% of what the mended count
+keeps. It keeps 524: 360 at rest and 164 under way.
+
+- *6 November.* The 90 patches of glint are gone, and so is every candidate east of
+  174.59: 769 dropped as ground, 138 as glint, 25 as rough water. A boat in that band
+  would have been dropped with them. On a day like this the band is not counted; it is
+  not empty.
+- *7 December.* The whole bay is now searched, and 20 boats were found in it that the
+  first run could not see, one of them a ship of about 85 m. It is still the worst
+  day: 11 of the 74 kept are not boats or cannot be told.
+- *7 February.* 41 more boats, 33 of them at rest and most of those on the moorings
+  off Taurikura. The first run had taken hazy shallow water there for land, and
+  nothing in its figures showed it. This is the largest thing the land file found.
+- *14 June.* The ten breaking waves are gone and no false boat is left. The 125 of
+  the first run held one boat twice.
+- *11 January*, the day the first rules were set on, barely moved.
+
+**What it cost.** 21 boats that the first run kept are not kept now, against 66
+gained:
+
+- 6 dropped as glint (two each on 11 January and 7 December, one each on 6 November
+  and 14 June). They are boats that are not very white and have a broad bright middle,
+  which the "dim" test used to let through.
+- 4 dropped as surf (three on 14 June, one on 11 January): boats close in to the shore
+  that are long or moving. The rule cannot tell a boat making a wake 50 m off a beach
+  from a wave breaking there, and it drops a large vessel lying at a wharf.
+- 11 no longer found (seven on 6 November, two each on 7 December and 14 June): faint
+  spots that only just passed the floor before. With the banks known as land, the
+  water beside them is measured a little differently.
+
+A first form of the rough-water rule (5 spots within 500 m) dropped nine more boats
+on 7 December, in mooring fields where dark-hulled boats had been dropped as ground
+and were then counted as glint. The wider form drops none of them. Its two figures
+were set on two days, and are the least tested numbers here.
+
+**At rest against under way.** The mended rules disagree with the eye on 12 of 497
+boats, where the first run disagreed on 28 of 454: 3 of 118 on 14 June where it was
+14 of 125, and 1 of 14 at the islands where it was 5. On 6 November, 7 December and
+7 February the eye's call was taken from the rule's unless it looked wrong, so those
+days lean the rules' way.
+
+**What is not mended.**
+
+- *Cloud.* There is no rule for it. One piece of cloud is kept as a boat on
+  7 February. Planet's own mask is no help at this size: it calls two of that day's
+  plain wakes cloud.
+- *Boats that are not white* are still dropped as ground. So was a ship of about
+  150 m at anchor on 14 June. With the land file a ship is no longer taken for land,
+  but nothing here is meant to count ships.
+- *The eleven false boats left*: four each on 11 January and 7 December (glint, the
+  edges of banks, white water), a wave breaking on a rock 78 m from land on
+  6 November, and on 7 February the cloud and one other.
+- *A new place has no land file* until several days of it are held, one of them
+  without glint.
+- *The labels* are still the assistant's, from one look, and the same assistant
+  changed the rules while looking at them.
+
+**Boats by eye, day by day**, in the boats box, as the mended count has them: 153 on
+Sunday 11 January, 118 on Sunday 14 June, 115 on Saturday 7 February, 63 on Sunday
+7 December, and 35 on Thursday 6 November west of the glint. The first four are now
+counts of the whole box, 7 December a poor one. A fine winter Sunday had three
+quarters of the boats of a summer holiday Sunday, and so did a summer Saturday.
+
 ### What to do next
 
-1. **Do not order more days until the count can deal with glint.** Half of the fresh
-   days were lost to it, at about 550 km² each.
-2. **Choose days that will not have it.** Two ways, neither tried yet. Winter passes:
-   of the 15 usable days listed, nine fall between 19 April and 19 August, when the sun
-   is low. Or summer days with little wind at the hour of the pass, from a wind record,
-   checked first against these five days.
-3. **Mend what the fresh days broke**, and test each change on all five days, not one:
-   a water mask that does not depend on a fixed brightness (the charted coastline, or
-   a threshold set from each picture's own water); a rule for patches of glint; a rule
-   for surf, or a wider strip left out along an ocean beach at low water; the wake rule
-   on dark water; the double count at a picture's edge.
-4. **Have a person check a sample.** Every by-eye figure here was made by the
+1. **Order one fresh day and run the mended count on it untouched.** Every figure
+   above comes from days the rules were changed on. One winter day of the boats box
+   is about 550 km² by the script's estimate.
+2. **Have a person check a sample.** Every by-eye figure here was made by the
    assistant that wrote the rules.
+3. **Choose days that will not have glint**, even now. The mended count no longer
+   takes glint for boats, but it cannot count boats inside it: on 6 November a third
+   of the box's water was left out. Two ways, neither tried yet. Winter passes: of the 15
+   usable days listed, nine fall between 19 April and 19 August, when the sun is low.
+   Or summer days with little wind at the hour of the pass, from a wind record,
+   checked first against these five days.
+4. **A rule for cloud**, before a day with more of it is counted.
 5. **Then a smaller box on many days**, as before: a pattern of where boats anchor,
    or anything about the tide, needs some 30 days. Cut to the owner's anchoring areas
    and the islands, say 150 to 250 km², that is two to three months of quota, and more
    days become usable, because a small box is more often covered by one clear picture.
+   Each new box needs its own land file, so its first few days should be ordered
+   together.
 
-The vision model has not been asked about the new days. On 11 January it called
-nearly everything glint until it was shown examples, so it may do better than the
-rules on 6 November; that is worth one run before a glint rule is written. The
-cluster's results container is public and must never hold the pictures.
+The vision model has not been asked about the new days. On 11 January, shown eight
+examples, it knew rock and glint about as well as the rules. It would be a second
+opinion on the eleven false boats left and on the boats now dropped as glint or surf.
+That means copying the candidates' pictures of four more days to the cluster's private
+storage, which needs the owner's word first. The cluster's results container is public
+and must never hold the pictures.
