@@ -1,7 +1,7 @@
 import pytest
 
 from breamfish import config
-from breamfish.conditions import in_sector, rate
+from breamfish.conditions import best_window, in_sector, longest_run, rate
 
 ZONES = {zone["id"]: zone for zone in config.ZONES}
 ENTRANCE, INNER, OUTER = ZONES["entrance"], ZONES["inner"], ZONES["outer"]
@@ -174,3 +174,78 @@ def test_modifiers_never_go_below_poor():
     assert rate("boat", ENTRANCE, gale) == (1, "wind_against_tide")
     assert rate("shore", ENTRANCE, gale) == (1, "onshore_wind")
     assert rate("shore", OUTER, gale) == (1, "rain")
+
+
+def test_a_modelled_ebb_running_counts_as_the_tide_going_out():
+    # The level is hardly falling, but the model has the ebb at 60% of its usual peak.
+    running = hour(wind_kn=13, gust_kn=14, wind_dir=100, tide_rate=-0.1) | {
+        "tide_state": "ebb",
+        "tide_share": 0.6,
+    }
+    assert rate("boat", ENTRANCE, running) == (1, "wind_against_tide")
+    # Not a flood, not an ebb under half its usual peak, and not away from the entrance.
+    assert rate("boat", ENTRANCE, running | {"tide_state": "flood"}) == (2, "wind")
+    assert rate("boat", ENTRANCE, running | {"tide_share": 0.49}) == (2, "wind")
+    assert rate("boat", INNER, running) == (2, "wind")
+
+
+def test_the_model_never_takes_the_warning_away():
+    # The level is falling fast. Whatever the model says, the hour is marked.
+    falling = hour(wind_kn=13, gust_kn=14, wind_dir=100, tide_rate=-0.4)
+    for state, share in (("slack", 0.1), ("flood", 0.8), (None, None)):
+        told = falling | {"tide_state": state, "tide_share": share}
+        assert rate("boat", ENTRANCE, told) == (1, "wind_against_tide")
+
+
+# --- the best hours of a day --------------------------------------------------------
+
+
+def test_longest_run_takes_the_earliest_of_equals():
+    assert longest_run([False, True, True, False, True, True]) == (1, 2)
+    assert longest_run([True, False, True, True, True]) == (2, 4)
+    assert longest_run([False, False]) is None
+    assert longest_run([]) is None
+
+
+def day(levels, moving=None, daylight=None, ahead=None):
+    n = len(levels)
+    return best_window(levels, moving or [None] * n, daylight or [True] * n, ahead or [True] * n)
+
+
+def test_the_best_window_is_the_longest_good_run_with_the_tide_moving():
+    found = day([3, 3, 3, 3, 3, 3], [True, True, False, True, True, True])
+    assert found == {"kind": "good", "first": 3, "last": 5, "tide": True}
+
+
+def test_fair_with_the_tide_comes_before_good_at_slack_water():
+    # The one good hour is slack; the fair hours either side have the tide moving.
+    found = day([2, 2, 3, 2, 1], [True, True, False, True, True])
+    assert found == {"kind": "fair", "first": 0, "last": 1, "tide": True}
+
+
+def test_with_the_tide_slack_throughout_comfort_is_taken_alone_and_says_so():
+    found = day([1, 3, 3, 1], [True, False, False, True])
+    assert found == {"kind": "good", "first": 1, "last": 2, "tide": False}
+
+
+def test_where_the_tide_is_not_rated_the_window_is_comfort_alone():
+    found = day([2, 3, 3, 3, 2])
+    assert found == {"kind": "good", "first": 1, "last": 3, "tide": None}
+    assert day([2, 2, 1, 2]) == {"kind": "fair", "first": 0, "last": 1, "tide": None}
+
+
+def test_only_daylight_hours_still_to_come_are_chosen():
+    levels = [3, 3, 3, 3, 3, 3]
+    found = day(
+        levels, daylight=[False, True, True, True, True, False], ahead=[False] * 3 + [True] * 3
+    )
+    assert found == {"kind": "good", "first": 3, "last": 4, "tide": None}
+    assert day(levels, daylight=[False] * 6) == {"kind": "daylight_over"}
+    assert day(levels, ahead=[False] * 6) == {"kind": "daylight_over"}
+
+
+def test_a_day_with_nothing_fair_is_poor_and_one_with_no_forecast_says_so():
+    assert day([1, 1, 1]) == {"kind": "poor"}
+    assert day([0, 0, 0]) == {"kind": "no_forecast"}
+    # Hours already gone do not make a forecast.
+    assert day([1, 0, 0], ahead=[False, True, True]) == {"kind": "no_forecast"}

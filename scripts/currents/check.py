@@ -21,19 +21,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from breamfish import harmonic  # noqa: E402
 from currents import analysis  # noqa: E402
+from currents.places import GAUGE_LONLAT, PLACES  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 GAUGE = ROOT / "data" / "currents" / "marsden"
-# The record gives 35.8333 S, 174.5 E, which is in the channel off Marsden Point to within
-# its rounding. The nearest place in the model with water at every tide is used.
-GAUGE_LONLAT = (174.5, -35.8365)
 # Places whose fastest tidal current is quoted, in NZTM.
-SPOTS = {
-    "Off Home Point, in the channel": (1_737_470, 6_030_875),
-    "The channel off Marsden Point": (1_736_045, 6_032_939),
-    "Off Northport": (1_734_700, 6_033_500),
-    "The middle of Bream Bay": (1_740_000, 6_020_000),
-}
+SPOTS = {place["name"]: place["nztm"] for place in PLACES if place["checked"]}
 LISTED = ("M2", "S2", "N2", "K1", "O1", "M4")
 
 
@@ -100,14 +93,10 @@ def pair(fit: np.ndarray, names, name: str) -> complex:
 
 
 def main(constants_path: str, out_path: str) -> None:
-    from rasterio.warp import transform
-
     c = np.load(constants_path)
     names = [str(n) for n in c["names"]]
     x, y = c["x"], c["y"]
-    wet = c["wet_fraction"] >= 0.999
-    (e,), (n,) = transform("EPSG:4326", "EPSG:2193", [GAUGE_LONLAT[0]], [GAUGE_LONLAT[1]])
-    at = int(np.where(wet, np.hypot(x - e, y - n), 1e9).argmin())
+    at = analysis.gauge_node(c, GAUGE_LONLAT)
     measured = gauge()
     rows, error = [], 0.0
     for name in names:
@@ -128,26 +117,16 @@ def main(constants_path: str, out_path: str) -> None:
                 }
             )
     spots = []
+    # A year, rebuilt from the constants every quarter of an hour, with 2026's nodal factors.
+    year = analysis.turning(names)
     for label, (px, py) in SPOTS.items():
         i = int(np.hypot(x - px, y - py).argmin())
-        u, v = c["u_fit"][:, i], c["v_fit"][:, i]
-        # A year, rebuilt from the constants every quarter of an hour.
-        hours = np.arange(0, 24 * 365, 0.25)
-        start = datetime(2026, 1, 1, tzinfo=UTC)
-        total_u, total_v = np.full(len(hours), u[0]), np.full(len(hours), v[0])
-        for k, name in enumerate(names):
-            f, angle = harmonic.argument(name, start)
-            turn = np.radians(angle + harmonic.speed(name) * hours)
-            for total, f_ in ((total_u, u), (total_v, v)):
-                total += f * (f_[1 + 2 * k] * np.cos(turn) + f_[2 + 2 * k] * np.sin(turn))
-        speed = np.hypot(total_u, total_v)
-        # The fastest of each tide, flood or ebb: a tide is 12.4 hours.
-        tides = speed[: len(speed) // 50 * 50].reshape(-1, 50).max(axis=1)
+        speed = np.hypot(year @ c["u_fit"][:, i], year @ c["v_fit"][:, i])
         spots.append(
             {
                 "where": label,
                 "peak_m_s": round(float(speed.max()), 2),
-                "usual_peak_m_s": round(float(np.median(tides)), 2),
+                "usual_peak_m_s": round(float(analysis.usual_peak(speed)), 2),
                 "held_out_rms_m_s": round(
                     float(math.hypot(c["u_check_rms"][i], c["v_check_rms"][i])), 3
                 ),

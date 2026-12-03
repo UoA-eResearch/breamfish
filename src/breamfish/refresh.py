@@ -4,7 +4,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from breamfish import currents, publish
+from breamfish import currents, publish, tiderun
 from breamfish.sources import cluster_wind, linz_tides, openmeteo
 
 
@@ -73,9 +73,21 @@ def run(data_dir: Path, get, now=None) -> int:
     for source_id, _, result in sources:
         log(summary(source_id, result))
 
+    # The tidal currents need no source: they are predicted from constants in the package.
+    # If those cannot be read, the forecast goes without the run of the tide and the map
+    # without the currents; the rest of the run goes on.
+    constants, places = None, []
+    try:
+        constants = currents.Constants()
+        places = tiderun.build(constants, hours)
+    except (OSError, ValueError, KeyError) as error:
+        log(f"the run of the tide left out: {error}")
+
     # Never replace a good conditions.json with an empty one.
     if forecast["data"] is not None:
-        document = publish.build_conditions(now, forecast["data"], marine["data"], tide["data"])
+        document = publish.build_conditions(
+            now, forecast["data"], marine["data"], tide["data"], places
+        )
         publish.write_json(published_dir / "conditions.json", document)
     else:
         log("conditions.json left as it was: no usable forecast")
@@ -93,12 +105,13 @@ def run(data_dir: Path, get, now=None) -> int:
             publish.write_json(published_dir / "wind_fine.json", document)
         else:
             log("wind_fine.json left as it was: no usable run from the cluster")
-    # The tidal currents need no source: they are predicted from constants in the package.
-    # The map goes without them if that fails, and the rest of the run does not.
-    try:
-        currents.publish_into(published_dir, currents.Constants(), hours, now)
-    except (OSError, ValueError, KeyError) as error:
-        log(f"currents.json left as it was: {error}")
+    if constants is None:
+        log("currents.json left as it was: the constants could not be read")
+    else:
+        try:
+            currents.publish_into(published_dir, constants, hours, now)
+        except (OSError, ValueError, KeyError) as error:
+            log(f"currents.json left as it was: {error}")
     status = publish.build_status(now, sources, optional=("cluster_wind",))
     publish.write_json(published_dir / "status.json", status)
     return 0 if forecast["data"] is not None else 1

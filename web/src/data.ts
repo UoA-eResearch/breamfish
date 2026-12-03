@@ -38,6 +38,57 @@ export interface Zone {
   sst_c: Series;
   comfort: Record<Style, number[]>;
   limit: Record<Style, string[]>;
+  /** The id of the tide place that stands for this zone. */
+  tide_place?: string;
+  /** The best daylight hours still to come, one entry per local day. Mirrors publish.best_window. */
+  window?: Record<Style, BestWindow[]>;
+}
+
+/**
+ * The best run of daylight hours of one day, chosen by the pipeline (conditions.best_window).
+ * from and to are there for "good" and "fair" only.
+ */
+export interface BestWindow {
+  date: string;
+  kind: "good" | "fair" | "poor" | "daylight_over" | "no_forecast";
+  from?: string;
+  to?: string;
+  /** True: hours with the tide running. False: the tide is slack through every such hour. Null: the tide is not rated here. */
+  tide?: boolean | null;
+}
+
+/**
+ * The run of the tide at one named place, hour by hour. Mirrors tiderun.build. It is the
+ * tide's share of the current alone, from our own model, and on trial.
+ */
+export interface TidePlace {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  /** The ordinary fastest current of a tide here, in knots. */
+  usual_peak_kn: number;
+  /** The bearing the flood runs to. */
+  flood_deg: number;
+  /** False where the tide is too weak to rate: share and state are then null and run is 0. */
+  rated: boolean;
+  /** The average speed over the hour. */
+  speed_kn: Series;
+  towards_deg: Series;
+  /** Where the water went on the whole, along the flood's bearing: the ebb is negative. */
+  along_kn: Series;
+  /** speed_kn over usual_peak_kn. */
+  share: Series;
+  state: ("flood" | "ebb" | "slack" | null)[];
+  /** 1 slack, 2 moving, 3 running; 0 where the place is not rated. */
+  run: number[];
+}
+
+/** How the run of the tide is classed. Mirrors config.TIDE_RUN. */
+export interface TideRunRule {
+  slack_share: number;
+  running_share: number;
+  min_peak_kn: number;
 }
 
 export interface Limits {
@@ -48,6 +99,8 @@ export interface Limits {
 
 export interface Thresholds {
   styles?: Record<Style, { good: Limits; fair: Limits }>;
+  tide_run?: TideRunRule;
+  tide_range?: { springs_m: number; neaps_m: number };
   [key: string]: unknown;
 }
 
@@ -56,7 +109,17 @@ export interface Conditions {
   generated_at: string;
   timezone: string;
   hours: string[];
-  tide: { port: string; datum: string; events: TideEvent[]; height: Series; rate: Series };
+  tide: {
+    port: string;
+    datum: string;
+    events: TideEvent[];
+    height: Series;
+    rate: Series;
+    /** From high to low of the tide each hour is part of, and what that is called. */
+    range_m?: Series;
+    range_label?: ("springs" | "neaps" | "between" | null)[];
+    places?: TidePlace[];
+  };
   sun: SunDay[];
   zones: Zone[];
   thresholds: Thresholds;
@@ -297,6 +360,11 @@ export interface CurrentsIndex {
   points: number;
   days: { date: string; file: string; hours: string[] }[];
   source: { id: string; name: string };
+  /** The named places the forecast gives the run of the tide at, and how it classes it. */
+  places?: { id: string; name: string; lat: number; lon: number; usual_peak_m_s: number; flood_deg: number }[];
+  tide_run?: TideRunRule;
+  /** How a place's usual peak is worked out, in words. */
+  usual_peak?: string;
   how?: string;
   limits?: string[];
   sources?: { label: string; url: string; licence: string }[];
