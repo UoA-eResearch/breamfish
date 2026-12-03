@@ -142,6 +142,11 @@ The question: does the count, changed for 3 m pixels, find boats at rest as well
 boats under way? On the one day ordered, it does. This is a trial with a written result.
 The map layer is unchanged, and still made from Sentinel-2 alone.
 
+Four more days and the Hen and Chickens were ordered afterwards and run through the
+same rules, unchanged. On two of the four the rules held and on two they failed, both
+times to sun glint: see [Four more days and the islands](#four-more-days-and-the-islands).
+The sections before that one describe 11 January alone.
+
 `scripts/planet_boats.py` is the trial. It ran on the three pictures of Sunday
 11 January 2026, 11:52 New Zealand time, on 3 December 2026:
 
@@ -377,36 +382,120 @@ How boats could be set against the tide once there are more days:
 
 The time of day cannot be studied: the passes are all between 10:20 and 12:30.
 
-### Should more days be ordered?
+### Four more days and the islands
 
-Yes, in two steps.
+On 3 December 2026 the owner ordered the four days proposed after the first run, and
+the Hen and Chickens on one of them. `scan` ran on each with the rules exactly as they
+stood after 11 January, so these days are the test on pictures the rules had never
+seen. Nothing was tuned afterwards.
 
-**Four more days of this box now**, to make five. The trial shows the thing that was
-wanted, boats at rest in open water, but on one calm, cloudless day, with rules partly
-set on that day. Four more days would show whether the rules hold on pictures they
-have never seen, whether a breeze breaks them, and whether boats at rest come back to
-the same places. `planet_order.py days` lists 15 usable days from November 2025 to
-August 2026; an order of this box is 520 to 600 km² each, so five fit a month's
-3,000 km². A spread that tests the most:
-
-| Day | Why | Tide at the pass |
+| Order | Box | Estimate |
 |---|---|---|
-| Sat 7 February 2026 | a second summer weekend | high water, range 2.0 m |
-| Sun 14 June 2026 | a winter weekend | 5 hours after high, near low |
-| Sun 7 December 2025 | an early-summer weekend | not worked out (2025 table not fetched) |
-| Thu 6 November 2025 | a weekday | not worked out |
+| Thu 6 November 2025, 11:55 | the boats box | 530 km² |
+| Sun 7 December 2025, 11:54 | the boats box | 583 km² |
+| Sat 7 February 2026, 12:18 | the boats box | 579 km² |
+| Sun 14 June 2026, 11:00 | the boats box | 598 km² |
+| Sun 14 June 2026, 10:59 | the Chickens with 1 km round them | 40 km² |
+| Sun 14 June 2026, 10:59 | the Hen and Sail Rock with 1 km round them | 76 km² |
 
-Planet's own figure for the quota used was still 0 km² on 3 December 2026, after the
-first order. How orders are charged should be clear before a month's worth is placed.
+2,406 km² by the script's estimate. Planet's own figure for the quota used read
+0 km² before and after every order, so how it charges is still not known.
 
-**Then a smaller box on many days.** A pattern of where boats anchor, or anything about
-the tide, needs some 30 days or more: one day gave 19 boats at rest outside the harbour.
-At this box, some 560 km² an order, that is nearly six months of quota. Cut to the owner's
-anchoring areas, say 150 km², it is about two months, and more days become usable, because
-a small box is more often covered by one clear picture. This step should wait for those
-areas and for the four days above.
+**The islands.** The two island boxes were measured from the land cells of the 100 m
+depth grid, with 1 km added: 174.6793 to 174.7952° east and 35.9058 to 35.8717° south
+for the Chickens, 174.6851 to 174.7581° east and 36.0121 to 35.9425° south for the
+Hen and Sail Rock. On 14 June another satellite photographed them 73 seconds before
+the pass over the boats box. They matter: in the Sentinel-2 count, 391 of the 2,055
+boats seen since 2017 were in the box round both groups.
 
-What would make it not worth going on: if the four days show both the rules and the
-vision model failing on ordinary days (a breeze, some cloud). Each new day should be
-judged by both, as this one was. The cluster's results container is public and must
-never hold the pictures.
+**The hand check** was again by the assistant, not a person, and quicker than the
+first: one look at a sheet of every candidate kept, and of the candidates dropped on
+7 February and 14 June only. It was not done twice.
+
+| Day | Tide at Marsden Point | Candidates | Kept | Boats by eye | Not boats | Can't tell |
+|---|---|---|---|---|---|---|
+| Thu 6 November 2025 | 1.49 m, falling, 3.3 h after high | 1,156 | 134 | 38 | 90 | 6 |
+| Sun 7 December 2025 | 2.41 m, falling, 1.8 h after high | 289 | 62 | 47 | 8 | 7 |
+| Sat 7 February 2026 | 2.70 m, at high water | 100 | 80 | 74 | 2 | 4 |
+| Sun 14 June 2026 | 0.73 m, falling, 1.3 h before low | 198 | 135 | 125 | 10 | 0 |
+| The islands, 14 June 2026 | the same | 81 | 14 | 14 | 0 | 0 |
+
+**Where the rules held.** On 7 February and 14 June, 199 of the 215 kept were boats
+(93%), against 95% on the day the rules were set on. All ten false boats on 14 June
+were surf on the ocean beach: it was near low water with a swell running, the waves
+broke more than 30 m out from the sand, and breaking waves move, so they show the
+coloured fringe of a boat under way. No rule looks for surf. Of the 63 dropped on
+14 June, three were boats (one with a wake, dropped as glint; one red; one dim) and
+one was a ship of about 150 m at anchor. Of the 20 dropped on 7 February, two were
+boats, neither of them white. At the islands every one of the 14 kept was a boat, and
+the 20 dropped at the shore were rock and one cloud; the 47 dropped as ground there
+were not looked at.
+
+**Where they failed: sun glint, in two ways.**
+
+- *6 November.* A band of wind-ruffled water down the east of the box shone in
+  patches. It gave 937 of the 1,156 candidates. The rules dropped most as ground, but
+  kept 90 as boats under way, because a patch of glint is long, and its bands do not
+  line up. By eye none of the 90 is certainly a boat. West of the band, 38 of the 44
+  kept were boats.
+- *7 December.* The glint was so bright that the near infrared passed 0.06 over most of
+  the bay, and the water mask took it for land. The count looked at 82 km² of water,
+  where 11 January had 390 by the same measure (overlaps counted twice). So the
+  47 boats are the harbour and a strip of the bay only, and the day cannot be counted.
+
+Planet's "clear" figure says nothing of this: the two days were 94% and 96% clear.
+Nor do the angles in a search result tell the four summer days apart. On all four the
+sun was 63° to 68° up and the satellite looked within 6° of straight down, and two
+had glint and two had little. What differed must be the wind, which Planet does not
+record. On 14 June the sun was 28° up and the water was dark from edge to edge: a
+low sun cannot reach a camera looking straight down unless the sea is very rough.
+
+**Other things the new days showed.**
+
+- *At rest against under way.* On 14 June, by eye, about 89 of the 125 boats were at
+  rest and 36 under way; the rules had 14 of the 125 wrong, ten of them boats with
+  a short wake called at rest. On dark winter water a boat's spot is fatter, so a
+  short wake is not three times as long as it is wide. At the islands 5 of the 14 were
+  called at rest and showed a wake; by eye 11 of the 14 were under way.
+- *One boat was counted twice* on 14 June, at the edge of a picture. `scan` looks for
+  spots a little closer to a picture's edge than it takes the picture to cover.
+- *Ships are not counted.* Anything brighter than the land threshold over more than
+  400 pixels is taken for land, which is a ship of about 100 m. A ship under way in
+  the bay on 7 February was not a candidate at all.
+- *Wakes sparkle in glint.* On 7 December the wake of a moving boat is a line of red,
+  green and blue dots: each band caught a different glitter.
+
+**Boats by eye, day by day**, in the boats box: 159 on Sunday 11 January, 125 on Sunday
+14 June, 74 on Saturday 7 February, 38 on Thursday 6 November west of the glint, and
+47 on Sunday 7 December in the part that was searched. The last two are not counts of
+the box. A fine winter Sunday had four fifths of the boats of a summer holiday Sunday.
+
+**The tide** now has five points: near low (14 June), 3.3 hours after high
+(6 November), 1.8 hours after high (7 December), 2.7 hours before high (11 January)
+and high water (7 February). Nothing can be read from them. Three usable days, in
+three seasons, are far short of the 30 that the plan above asks for.
+
+### What to do next
+
+1. **Do not order more days until the count can deal with glint.** Half of the fresh
+   days were lost to it, at about 550 km² each.
+2. **Choose days that will not have it.** Two ways, neither tried yet. Winter passes:
+   of the 15 usable days listed, nine fall between 19 April and 19 August, when the sun
+   is low. Or summer days with little wind at the hour of the pass, from a wind record,
+   checked first against these five days.
+3. **Mend what the fresh days broke**, and test each change on all five days, not one:
+   a water mask that does not depend on a fixed brightness (the charted coastline, or
+   a threshold set from each picture's own water); a rule for patches of glint; a rule
+   for surf, or a wider strip left out along an ocean beach at low water; the wake rule
+   on dark water; the double count at a picture's edge.
+4. **Have a person check a sample.** Every by-eye figure here was made by the
+   assistant that wrote the rules.
+5. **Then a smaller box on many days**, as before: a pattern of where boats anchor,
+   or anything about the tide, needs some 30 days. Cut to the owner's anchoring areas
+   and the islands, say 150 to 250 km², that is two to three months of quota, and more
+   days become usable, because a small box is more often covered by one clear picture.
+
+The vision model has not been asked about the new days. On 11 January it called
+nearly everything glint until it was shown examples, so it may do better than the
+rules on 6 November; that is worth one run before a glint rule is written. The
+cluster's results container is public and must never hold the pictures.
