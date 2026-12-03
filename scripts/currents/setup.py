@@ -1,6 +1,8 @@
 """Write the SCHISM input files for the tide run: grid, boundary tides, friction, partition.
 
-    uv run --with gmsh python scripts/currents/setup.py RANKS [DAYS] [MANNING]
+    uv run --with gmsh python scripts/currents/setup.py RANKS [DAYS] [MANNING] [ten]
+
+With `ten`, the boundary has the ten waves of the first runs and no more.
 
 Writes data/currents/run/, to be copied to the cluster. Depths are below mean sea level:
 the depth grid is below chart datum, and MSL is 1.63 m above it.
@@ -23,8 +25,12 @@ from currents.mesh import CHART_MSL, HARBOUR_EAST_E, OPEN_NORTH_N  # noqa: E402
 OUT = ROOT / "data" / "currents"
 RUN = OUT / "run"
 START = datetime(2026, 1, 1, tzinfo=UTC)
-# Waves the boundary is driven with, all from EOT20.
-BOUNDARY = ("M2", "S2", "N2", "K2", "2N2", "K1", "O1", "P1", "Q1", "M4")
+# Waves the boundary is driven with. The first runs had the ten of TEN, all from EOT20.
+# T2 is in EOT20 too. INFERRED are not: they are made from the atlas's larger waves
+# (infer.py). docs/currents.md says why these and no others.
+TEN = ("M2", "S2", "N2", "K2", "2N2", "K1", "O1", "P1", "Q1", "M4")
+ATLAS = (*TEN, "T2")
+INFERRED = ("MU2", "NU2", "L2")
 DT = 60
 CORIOLIS = 2 * 7.292115e-5 * np.sin(np.radians(-35.9))
 
@@ -67,7 +73,50 @@ def partition(xy: np.ndarray, tri: np.ndarray, ranks: int) -> np.ndarray:
     return part
 
 
-def main(ranks: int, days: float, manning: float) -> None:
+def turned(constants) -> np.ndarray:
+    """(amplitude, phase lag in degrees) pairs as complex numbers, A cos G + i A sin G."""
+    a, g = np.array(constants).T
+    return a * np.exp(1j * np.radians(g))
+
+
+def boundary_tide(lon, lat, ten: bool = False) -> dict[str, list]:
+    """{wave: [(amplitude in m, phase lag in degrees) at each point]} along the open edge."""
+    from currents import eot20, infer
+
+    tide = eot20.at(lon, lat, TEN if ten else ATLAS)
+    if ten:
+        return tide
+    known = {name: turned(tide[name]) for name in infer.PIVOTS}
+    for name in INFERRED:
+        made = infer.infer(known, name)
+        tide[name] = [(abs(c), float(np.degrees(np.angle(c)) % 360)) for c in made]
+    return tide
+
+
+def report(tide: dict[str, list]) -> None:
+    """Print the boundary's waves, and how the inference does on waves the atlas has."""
+    from currents import infer
+
+    for name, constants in tide.items():
+        a, g = np.array(constants).T
+        mean = turned(constants).mean()
+        print(
+            f"  {name:4s} {a.min():.3f}-{a.max():.3f} m, {g.min():.1f}-{g.max():.1f} deg,"
+            f" mean {abs(mean) * 100:.2f} cm {np.degrees(np.angle(mean)) % 360:.1f} deg"
+        )
+    if not set(INFERRED) <= set(tide):
+        return
+    known = {name: turned(tide[name]) for name in tide if name in infer.POTENTIAL}
+    print("made from the other waves, against the atlas's own (means along the edge):")
+    for name, (atlas, made) in infer.check_against_atlas(known).items():
+        print(
+            f"  {name:4s} atlas {abs(atlas) * 100:.2f} cm {np.degrees(np.angle(atlas)) % 360:.1f},"
+            f" made {abs(made) * 100:.2f} cm {np.degrees(np.angle(made)) % 360:.1f},"
+            f" apart {abs(made - atlas) * 100:.2f} cm"
+        )
+
+
+def main(ranks: int, days: float, manning: float, ten: bool = False) -> None:
 
     from rasterio.warp import transform
 
@@ -139,25 +188,21 @@ def main(ranks: int, days: float, manning: float) -> None:
     # The boundary tide at each open node. Constituent angles at START without nodal
     # corrections: what comes out is then the place's own constants, and the prediction
     # applies the corrections for its own date.
-    from currents import eot20
-
-    tide = eot20.at(lon[open_nodes], lat[open_nodes], BOUNDARY)
+    tide = boundary_tide(lon[open_nodes], lat[open_nodes], ten)
     with open(RUN / "bctides.in", "w") as f:
-        f.write(f"{START:%m/%d/%Y %H:%M:%S} UTC\n0 40. !ntip\n{len(BOUNDARY)} !nbfr\n")
-        for name in BOUNDARY:
+        f.write(f"{START:%m/%d/%Y %H:%M:%S} UTC\n0 40. !ntip\n{len(tide)} !nbfr\n")
+        for name in tide:
             _, angle = harmonic.argument(name, START, corrected=False)
             rad_s = np.radians(harmonic.speed(name)) / 3600
             f.write(f"{name}\n{rad_s:.9e} 1.0 {angle:.5f}\n")
         f.write(f"1 !nope\n{n_open} 3 0 0 0\n")
-        for name in BOUNDARY:
+        for name, constants in tide.items():
             f.write(f"{name}\n")
-            f.writelines(f"{a:.6f} {g:.4f}\n" for a, g in tide[name])
+            f.writelines(f"{a:.6f} {g:.4f}\n" for a, g in constants)
 
     (RUN / "param.nml").write_text(param(days))
     print(f"depth {depth.min():.1f} to {depth.max():.1f} m below MSL, {ranks} ranks, {days} days")
-    for name in BOUNDARY:
-        a, g = np.array(tide[name]).T
-        print(f"  {name:4s} {a.min():.3f}-{a.max():.3f} m, {g.min():.1f}-{g.max():.1f} deg")
+    report(tide)
 
 
 def param(days: float) -> str:
@@ -207,6 +252,8 @@ def param(days: float) -> str:
 
 if __name__ == "__main__":
     args = sys.argv[1:]
+    ten = args[-1:] == ["ten"]
+    args = args[: len(args) - ten]
     defaults = ["62", "10", "0.025"]
     ranks, days, manning = args + defaults[len(args) :]
-    main(int(ranks), float(days), float(manning))
+    main(int(ranks), float(days), float(manning), ten)
