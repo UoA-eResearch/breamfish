@@ -61,8 +61,19 @@ def write_json(path: Path, document: dict) -> None:
     write_atomic(path, (text + "\n").encode())
 
 
-def build_zone(zone: dict, weather: dict, marine: dict | None, hours: list, tide_rate: list):
+def build_zone(
+    zone: dict,
+    weather: dict,
+    marine: dict | None,
+    hours: list,
+    tide_rate: list,
+    place: dict | None = None,
+    days: list | None = None,
+):
     """One entry of "zones". weather and marine are this zone's parsed Open-Meteo points.
+
+    place is the zone's entry of the tide's "places", or None when there is none, and
+    days is local_days' answer; without days no best window is worked out.
 
     Values are matched to hours by timestamp, so a missing hour becomes null and never
     shifts the ones after it.
@@ -74,6 +85,7 @@ def build_zone(zone: dict, weather: dict, marine: dict | None, hours: list, tide
         "lon": zone["lon"],
         "weather_cell": weather["cell"],
         "marine_cell": marine["cell"] if marine else None,
+        "tide_place": zone["tide_place"],
     }
     for key, variable, places in config.WEATHER_FIELDS:
         out[key] = [rounded(weather[variable].get(t), places) for t in hours]
@@ -84,7 +96,12 @@ def build_zone(zone: dict, weather: dict, marine: dict | None, hours: list, tide
     # Rated on the rounded values, so the class always agrees with the numbers shown.
     rated = ("wind_kn", "gust_kn", "wave_m", "rain_mm", "wind_dir")
     per_hour = [
-        {"tide_rate": tide_rate[n], **{key: out[key][n] for key in rated}}
+        {
+            "tide_rate": tide_rate[n],
+            "tide_state": place["state"][n] if place else None,
+            "tide_share": place["share"][n] if place else None,
+            **{key: out[key][n] for key in rated},
+        }
         for n in range(len(hours))
     ]
     out["comfort"] = {}
@@ -93,7 +110,74 @@ def build_zone(zone: dict, weather: dict, marine: dict | None, hours: list, tide
         ratings = [conditions.rate(style, zone, hour) for hour in per_hour]
         out["comfort"][style] = [level for level, _ in ratings]
         out["limit"][style] = [limit for _, limit in ratings]
+    if days is not None:
+        # True where the tide is running, False where slack, None where it is not rated.
+        moving = [
+            place["run"][n] >= 2 if place and place["rated"] else None for n in range(len(hours))
+        ]
+        out["window"] = {
+            style: [best_window(day, hours, out["comfort"][style], moving) for day in days]
+            for style in config.STYLES
+        }
     return out
+
+
+def local_days(hours: list, now, sun_days: list[dict]) -> list[dict]:
+    """The local dates of the window, each with which hours are its own, which of those
+    are in daylight, and which are not yet gone.
+
+    sun_days is build_sun's answer. An hour is in daylight from sunrise up to sunset,
+    by the times as they are published, so that the site, which shades the night from
+    the same times, never disagrees. An hour is gone when the next one has begun.
+    """
+    current = max((n for n, t in enumerate(hours) if t <= now), default=0)
+    days = []
+    for entry in sun_days:
+        own = [
+            n
+            for n, t in enumerate(hours)
+            if t.astimezone(config.NZ).date().isoformat() == entry["date"]
+        ]
+        days.append(
+            {
+                "date": entry["date"],
+                "hours": own,
+                "daylight": [
+                    entry["sunrise"] <= iso_minute(hours[n]) < entry["sunset"] for n in own
+                ],
+                "ahead": [n >= current for n in own],
+            }
+        )
+    return days
+
+
+def best_window(day: dict, hours: list, levels: list, moving: list) -> dict:
+    """One day's entry of a zone's "window": conditions.best_window, with its times."""
+    own = day["hours"]
+    found = conditions.best_window(
+        [levels[n] for n in own], [moving[n] for n in own], day["daylight"], day["ahead"]
+    )
+    entry = {"date": day["date"], "kind": found["kind"]}
+    if "first" in found:
+        entry["from"] = iso_minute(hours[own[found["first"]]])
+        entry["to"] = iso_minute(hours[own[found["last"]]] + timedelta(hours=1))
+        entry["tide"] = found["tide"]
+    return entry
+
+
+def tide_range(events: list[dict], t) -> float | None:
+    """From high to low, or low to high, of the tide that t is part of, in metres."""
+    pair = tides.bracket(events, t)
+    return None if pair is None else abs(pair[1]["h"] - pair[0]["h"])
+
+
+def range_label(metres: float | None) -> str | None:
+    """ "springs", "neaps" or "between", by config.TIDE_RANGE."""
+    if metres is None:
+        return None
+    if metres >= config.TIDE_RANGE["springs_m"]:
+        return "springs"
+    return "neaps" if metres <= config.TIDE_RANGE["neaps_m"] else "between"
 
 
 def build_sun(hours: list) -> list[dict]:
@@ -107,15 +191,28 @@ def build_sun(hours: list) -> list[dict]:
     return days
 
 
-def build_conditions(now, forecast: list, marine: list | None, tide_events: list | None) -> dict:
+def build_conditions(
+    now,
+    forecast: list,
+    marine: list | None,
+    tide_events: list | None,
+    tide_places: list | None = None,
+) -> dict:
     """The conditions.json document.
 
     forecast and marine hold one parsed point per zone, in config.ZONES order. marine
     and tide_events may be None when that source is down; those parts come out as nulls.
+    tide_places is tiderun.build's answer: the run of the tide at the named places. With
+    none, the zones are rated and their best hours chosen without it.
     """
     hours = window(now)
     tide_events = tides.events_around(tide_events or [], hours[0], hours[-1])
     tide_rate = [rounded(tides.rate_at(tide_events, t), 2) for t in hours]
+    # Rounded first, so the name always agrees with the figure shown.
+    ranges = [rounded(tide_range(tide_events, t), 1) for t in hours]
+    places = {place["id"]: place for place in tide_places or []}
+    sun_days = build_sun(hours)
+    days = local_days(hours, now, sun_days)
 
     return {
         "schema": 1,
@@ -130,15 +227,28 @@ def build_conditions(now, forecast: list, marine: list | None, tide_events: list
             ],
             "height": [rounded(tides.height_at(tide_events, t), 2) for t in hours],
             "rate": tide_rate,
+            "range_m": ranges,
+            "range_label": [range_label(metres) for metres in ranges],
+            "places": tide_places or [],
         },
-        "sun": build_sun(hours),
+        "sun": sun_days,
         "zones": [
-            build_zone(zone, forecast[i], marine[i] if marine else None, hours, tide_rate)
+            build_zone(
+                zone,
+                forecast[i],
+                marine[i] if marine else None,
+                hours,
+                tide_rate,
+                places.get(zone["tide_place"]),
+                days,
+            )
             for i, zone in enumerate(config.ZONES)
         ],
         "thresholds": {
             "styles": config.THRESHOLDS,
             "modifiers": config.MODIFIERS,
+            "tide_run": config.TIDE_RUN,
+            "tide_range": config.TIDE_RANGE,
             "zones": {
                 zone["id"]: {
                     "offshore_from": zone["offshore_from"],
