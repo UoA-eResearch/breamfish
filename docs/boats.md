@@ -84,6 +84,54 @@ Review the diff of `web/public/boats/` and commit it.
 
 ## Better pictures
 
-Planet's daily 3 m imagery would show boats at anchor and several times a day's worth of
-passes; access has been applied for (28 November 2026). The count would be run again on it
-by the same steps.
+Planet's PlanetScope imagery has pixels of about 3 m, fine enough to show a boat at
+anchor. A key for Planet's APIs arrived on 3 December 2026; nothing has been ordered yet.
+`scripts/planet_search.py` asks what Planet holds of the bay and what the key may
+download, without using quota:
+
+```bash
+uv run --env-file .env python scripts/planet_search.py   # PL_API_KEY=... in .env, never committed
+```
+
+What it found on 3 December 2026, for the study box:
+
+- The plan is Planet's Education and Research Basic, to 30 November 2028. It allows
+  PlanetScope only. SkySat pictures (0.8 m) exist for the bay but cannot be downloaded.
+- It allows 3,000 km² of downloads a month. The whole study box is about 1,430 km², so
+  the pictures to count have to be chosen, and clipped to where boats are.
+- A picture can be downloaded about 30 days after it is taken.
+- There is a PlanetScope picture on 306 to 361 days of each year since 2018, and one
+  with 20% cloud or less on 140 to 245 of them. Sentinel-2 gave 408 pictures in nine years.
+- The newest 250 clear pictures were all taken between 10:23 and 12:25 New Zealand time.
+  So Planet adds days and detail, not other times of day: dawn, dusk and night are
+  still not in it.
+
+The first order was placed on 3 December 2026 with `scripts/planet_order.py`: the pass
+of Sunday 11 January 2026 at 11:52, 98% clear, cut to the part of the box where the
+Sentinel-2 count found most boats (west 174.42, south -36.00, east 174.64, north -35.80,
+about 440 km²). `planet_order.py days` lists the days on which one satellite's clear
+pictures cover that box: 15 between November 2025 and August 2026.
+
+What those pictures show, judged by eye by Claude, the AI assistant that ordered them,
+on 3 December 2026, and not yet counted by anything:
+
+- Boats at rest are plain to see, as bright spots a few pixels across: some thirty in
+  Urquharts Bay, most of them surely on moorings, and single boats on open water off
+  Busby Head. Sentinel-2 mostly missed boats like these.
+- Boats under way show their wakes, as before.
+- The sandbanks and the channel show through the water in the shallows.
+- Open water is patterned with slicks and sun glint, and the two pictures of the pass
+  differ in brightness where they join. A count has to cope with both.
+- The tide was rising, about 1.9 m at Marsden Point, between low water at 08:16 and
+  high at 14:32. Every picture has its time, so boats can be set against the tide;
+  they cannot be set against the time of day, which hardly varies.
+
+Planet had charged no quota for the order when it was fetched; how an order is charged
+is still to be seen.
+
+The count would be run again on those pictures by the same steps. Planet's terms, as
+the owner read them on 3 December 2026: under the education and research plan, things
+made from the pictures (map tiles, counts) may be published in an application such as
+this one; the files as ordered may not be handed on unaltered; and nothing may be used
+commercially. So the ordered files stay out of this repo, and what is made from them
+may go in.

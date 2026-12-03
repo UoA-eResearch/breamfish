@@ -18,6 +18,8 @@ uv run python scripts/build_habitat.py    # rebuild the habitat index (committed
 python3 scripts/fetch_habitat_points.py   # refresh the snapper records the index is tested against (committed)
 uv run python scripts/build_currents.py CONSTANTS.npz ABOUT.json  # rebuild the tidal currents after a tide run (committed; docs/currents.md)
 uv run python scripts/build_boats.py URL  # rebuild the boats layer from the cluster's boats/site.json (committed)
+uv run --env-file .env python scripts/planet_search.py  # what Planet holds of the bay and what the key may download; search only, needs PL_API_KEY in .env
+uv run --env-file .env python scripts/planet_order.py days  # usable PlanetScope days; `order --day D` shows an order, `--place` places it (uses quota), `fetch ID` downloads to data/planet/raw/
 ```
 
 ## Layout
@@ -47,6 +49,7 @@ uv run python scripts/build_boats.py URL  # rebuild the boats layer from the clu
 - **Every number in a species file says where it comes from.** A curve has a `basis` (what is published) and a `judgement` (what was decided here); evidence cites a reference that says how much of it was read. Do not add a figure from memory: read the source, or mark it as judgement.
 - **Rebuild what depends on what you changed.** The habitat grids are built from the seabed grids and the species file; `tests/test_habitat_build.py` fails until `scripts/build_habitat.py` has been run and its output committed. The relief and rough ground are built from the seabed grids too: after `build_seabed.py`, run `build_relief.py`.
 - **Shade only what was measured.** The relief comes from the LiDAR and the multibeam, each on its own grid. Never shade the charted surface or the drawing grid: between soundings the shape is a guess.
+- **Planet's original files are never committed.** The plan (education and research, non-commercial) allows things made from the pictures, such as map tiles and boat counts, to be published; it forbids handing on the files as ordered. Downloads stay under `data/planet/` (ignored). What is published is made from them and credited to Planet. Placing an order uses a monthly quota: say what it will cost first.
 - **Rough ground feeds nothing.** `fine_roughness` is published and shown. It is not an input to bottom type, distance to reef or the habitat index until that has been tested ([docs/roadmap.md](docs/roadmap.md)).
 - **The relief archives are 16 MB of committed binary.** Rebuilding them adds that to the history each time the bytes change. Tell the user before committing a build that takes them past 20 MB.
 - **The 20 m drawing grid is for drawing.** Slope, roughness, distances and the habitat index come from the 100 m grid only.
