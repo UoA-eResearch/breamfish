@@ -129,6 +129,14 @@ uv run python scripts/build_relief.py    # writes web/public/tiles/relief_*.pmti
 
 It prints the size of the two archives, 16 MB together as committed. They are served from `/tiles/` like the basemap. Run it again after any seabed rebuild: the tests fail if the committed relief no longer matches the committed grids.
 
+The satellite picture is a third hand-run build, from an order fetched with `scripts/planet_order.py`. It needs no key and no network:
+
+```bash
+uv run python scripts/build_imagery.py data/planet/raw/ORDER/PSScene    # writes web/public/tiles/imagery.pmtiles and web/public/imagery/manifest.json
+```
+
+It prints the size of the archive, 2.3 MB as committed. Never commit anything under `data/planet/`. See [imagery.md](imagery.md).
+
 The habitat index is built from the seabed grids and the species file, so rebuild it after either changes. It needs no key, no network and no extra libraries:
 
 ```bash

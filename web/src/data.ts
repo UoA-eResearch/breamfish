@@ -348,3 +348,47 @@ export async function loadJson<T>(path: string): Promise<T> {
   if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
   return (await response.json()) as T;
 }
+
+/**
+ * /imagery/manifest.json: the satellite picture the map can show, made by hand with
+ * scripts/build_imagery.py from PlanetScope pictures of one pass. On trial.
+ */
+export interface ImageryManifest {
+  schema: 1;
+  built: string;
+  on_trial: boolean;
+  label: string;
+  /** When the picture was taken, UTC. */
+  taken: string;
+  /** The line Planet's terms ask for; shown wherever the picture is. */
+  credit: string;
+  credit_url: string;
+  note: string;
+  /** West, south, east, north, in degrees. */
+  bounds: [number, number, number, number];
+  /** The satellite's own pixel on the ground. */
+  pixel_m: number;
+  archive: {
+    /** A PMTiles archive on this site. */
+    url: string;
+    /** Changes when the archive does; sent with the address so no stale piece is read. */
+    version: string;
+    tiles: number;
+    bytes: number;
+    min_zoom: number;
+    max_zoom: number;
+    tile_px: number;
+    format: "webp";
+    quality: number;
+  };
+  source: {
+    name: string;
+    instrument: string[];
+    scenes: string[];
+    clear_percent: number;
+    sun_elevation_deg: number | null;
+    licence: string;
+  };
+  /** How it was made; for the record, not drawn. */
+  method: Record<string, unknown>;
+}
