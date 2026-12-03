@@ -71,7 +71,7 @@ Things to know about these:
 
 ## On trial: the satellite picture
 
-Shown on the map as its own layer, off until asked for, labelled as on trial. How it is made and what it cannot tell you: [imagery.md](imagery.md).
+Shown on the map as its own layer, on to begin with, labelled as on trial. How it is made and what it cannot tell you: [imagery.md](imagery.md).
 
 | Source | Used for | Access | Licence and attribution |
 |---|---|---|---|

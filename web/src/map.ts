@@ -258,9 +258,9 @@ export class BayMap {
   /** Shaded relief over the water, where the depth was measured. */
   private relief = stored("relief") !== "off";
   private reliefLayers: string[] = [];
-  /** A satellite picture of one day, on trial. Off until asked for. */
+  /** A satellite picture of one day, on trial. On until switched off. */
   private imagery: ImageryManifest | null = null;
-  private picture = stored("imagery") === "on";
+  private picture = stored("imagery") !== "off";
   /** The basemap layer the picture is put under: its first label. */
   private labels: string | undefined;
   /** Planet's credit, on the map for as long as the picture is: its terms ask for that. */
@@ -517,7 +517,7 @@ export class BayMap {
    * read from an archive on this site like the relief. It is drawn over the basemap's
    * land and water and under its names, so it also covers whatever colours the water;
    * the depth contours are lifted over it while it shows. Added the first time it is
-   * asked for, so nobody who leaves it off fetches any of it.
+   * shown, so nobody who has switched it off fetches any of it.
    */
   private showPicture(): void {
     const map = this.map;
@@ -528,10 +528,15 @@ export class BayMap {
       link.href = imagery.credit_url;
       link.target = "_blank";
       link.rel = "noopener";
+      // The map picks a tile's zoom so that one of its pixels fills one CSS pixel. A screen
+      // with two or more real pixels to each CSS pixel would then show a photograph at half
+      // the detail it could. Calling the tiles half their size makes the map read one zoom
+      // deeper there, so a tile's pixel meets a screen's pixel.
+      const dense = window.devicePixelRatio >= 1.5 ? 2 : 1;
       map.addSource("imagery", {
         type: "raster",
         url: `pmtiles://${window.location.origin}${imagery.archive.url}?v=${imagery.archive.version}`,
-        tileSize: imagery.archive.tile_px,
+        tileSize: imagery.archive.tile_px / dense,
       });
       map.addLayer({ id: "imagery", type: "raster", source: "imagery", paint: { "raster-fade-duration": 0 } }, this.labels);
       // On the picture, always in view: the map's own list of credits folds away.

@@ -1,6 +1,6 @@
 # The satellite picture
 
-On trial. The map can show a photograph of the bay taken from space, as its own layer, off until asked for. It is one moment: Sunday 11 January 2026 at 11:52 in the morning, New Zealand time, a clear day, on a rising tide a little past half way (LINZ predicted low water of 0.9 m at 08:16 and high water of 2.5 m at 14:32 at Marsden Point). It is there because sandbanks, channels and weed beds show through shallow water, and the depth colours do not show them.
+On trial. The map can show a photograph of the bay taken from space, as its own layer. It is on to begin with and can be switched off. It is one moment: Sunday 11 January 2026 at 11:52 in the morning, New Zealand time, a clear day, on a rising tide a little past half way (LINZ predicted low water of 0.9 m at 08:16 and high water of 2.5 m at 14:32 at Marsden Point). It is there because sandbanks, channels and weed beds show through shallow water, and the depth colours do not show them.
 
 It is a picture, not a measurement. Nothing on the site is worked out from it: not the depth, the bottom type or the habitat index.
 
@@ -29,7 +29,9 @@ Planet's public terms ([planet.com/terms-of-use](https://www.planet.com/terms-of
 4. **Stretch** (`tone.py`). Land reflects ten times what deep water does. Brightness (the mean of the three colours) goes through a curve that is steep at the dark end and flat at the bright end, and each colour is scaled by what the curve did to brightness. A bank a little brighter than the channel beside it comes out clearly brighter and stays the colour it was; the beaches do not burn out. The three numbers of the curve are judgement, set by eye on this picture.
 5. **Tiles** (`tiles.py`, with the relief's `scripts/seabed/tiles.py`). Web Mercator, 256 pixels, zoom 9 to 15. At zoom 15 a pixel is 3.9 m on the ground here, and at zoom 16 it would be 1.9 m, finer than the satellite saw, so 15 is the last. Coarser zooms are means of the four pixels under each. Tiles are WebP at quality 80, see-through outside the picture. 711 tiles, 2.3 MB.
 
-The map (`web/src/map.ts`) reads the archive through the same `pmtiles` protocol as the basemap and the relief, from this site and nowhere else. It draws the picture over the basemap's land and water and under its names, so the picture also covers whatever colours the water while it is on; the depth contours are lifted over it. Nothing of it is fetched until the layer is switched on.
+The map (`web/src/map.ts`) reads the archive through the same `pmtiles` protocol as the basemap and the relief, from this site and nowhere else. It draws the picture over the basemap's land and water and under its names, so the picture also covers whatever colours the water while it is on; the depth contours are lifted over it. Someone who has switched the layer off fetches none of it.
+
+The map library picks a tile's zoom so that one tile pixel fills one CSS pixel. Most phones and many laptops have two or more real pixels to each CSS pixel, and there a photograph would be drawn at half the detail the screen could show: at the zoom where a zoom-15 tile pixel would meet a screen pixel, the map would be reading zoom 14. So on those screens the map is told the tiles are half their size, and it reads one zoom deeper (`showPicture` in `web/src/map.ts`). Past zoom 15 there is nothing finer to read: the satellite's pixels are 3 m, and closer in they are simply drawn larger.
 
 ## What it cannot tell you
 
