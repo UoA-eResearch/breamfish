@@ -7,7 +7,8 @@
 // currents from /data/currents.json (scripts/currents/check.py).
 
 import "./style.css";
-import { loadJson, type BoatsManifest, type CurrentsIndex, type Curve, type HabitatFactor, type HabitatManifest, type Season, type ValidationGroup } from "./data";
+import { loadJson, type BoatsManifest, type CurrentsIndex, type Curve, type HabitatFactor, type HabitatManifest, type PlanetBoats, type Season, type Status, type ValidationGroup } from "./data";
+import { PLANET_BOATS_SOURCE, PLANET_BOATS_URL, describeMethod, usable } from "./planetboats";
 
 type Child = Node | string;
 
@@ -232,6 +233,19 @@ if (boatsTarget) {
     .then((manifest) => {
       boatsTarget.replaceChildren(...renderBoats(manifest));
       if (window.location.hash === "#boats") boatsTarget.scrollIntoView();
+    })
+    .catch((error) => console.error(error));
+}
+
+// Boats in 3 m pictures: only when the server publishes the count (see planetboats.ts).
+const planetTarget = document.getElementById("planet-boats");
+if (planetTarget) {
+  loadJson<Status>("/data/status.json")
+    .then((status) => (status.sources.some((source) => source.id === PLANET_BOATS_SOURCE) ? loadJson<PlanetBoats>(PLANET_BOATS_URL) : null))
+    .then((doc) => {
+      if (!usable(doc)) return;
+      planetTarget.replaceChildren(...describeMethod(doc));
+      if (window.location.hash === "#planet-boats") planetTarget.scrollIntoView();
     })
     .catch((error) => console.error(error));
 }

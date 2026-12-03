@@ -75,6 +75,40 @@ FINE_WIND_MAX_AGE = timedelta(hours=36)
 # No wind here is stronger than this; a larger number is a broken file.
 FINE_WIND_MAX_KN = 150
 
+# Boats in 3 m pictures: a count of boats in a few days of PlanetScope pictures each
+# month, made by a job on the cluster (scripts/planet_monthly.py) and published where
+# the server can fetch it. Optional and on trial. The address arrives in this
+# environment variable; without it the source does not exist. See
+# sources/cluster_boats.py and docs/boats.md.
+PLANET_BOATS_ENV = "BREAMFISH_PLANET_BOATS_URL"
+# The job runs on the 5th of each month and writes its file on every run, changed or
+# not. One missed month is forgiven; a file older than this means the job has stopped.
+PLANET_BOATS_MAX_AGE = timedelta(days=75)
+# The file changes once a month, so it is asked for a few times a day, not every hour.
+PLANET_BOATS_REFETCH = timedelta(hours=6)
+# West, south, east, north: the box the job counts in (scripts/planet_order.py, BOX)
+# and about 3 km around it. A square with a corner outside is a broken file.
+PLANET_BOATS_AREA = (174.39, -36.03, 174.67, -35.77)
+# A square is 1 km across, which is under 0.012 degrees either way here.
+PLANET_BOATS_SQUARE_DEG = 0.015
+# More than these is a broken file, not a busy bay.
+PLANET_BOATS_MAX_PASSES = 1000
+PLANET_BOATS_MAX_SQUARES = 2000
+PLANET_BOATS_MAX_A_PASS = 5000
+# The stages of the tide the job sorts passes into, and what the site calls them.
+PLANET_BOATS_STAGES = {
+    "low": "Low water",
+    "rising": "Rising",
+    "high": "High water",
+    "falling": "Falling",
+}
+# How a square is drawn: boats seen in it for each pass on which it was clear. A
+# square clear on fewer passes than MIN_PASSES is drawn as too few to say. Both are
+# judgements made here for a layer that starts with six passes: one boat in six
+# passes is the first band, a boat on most passes the fourth.
+PLANET_BOATS_MIN_PASSES = 3
+PLANET_BOATS_BREAKS = (0.25, 0.5, 1.0, 2.0)
+
 # One file per calendar year. Times in it are New Zealand local time.
 TIDE_URL = (
     "https://static.charts.linz.govt.nz/tide-tables/maj-ports/csv/Marsden%20Point%20{year}.csv"

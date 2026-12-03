@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from breamfish import currents, publish, tiderun
-from breamfish.sources import cluster_wind, linz_tides, openmeteo
+from breamfish.sources import cluster_boats, cluster_wind, linz_tides, openmeteo
 
 
 def log(text: str) -> None:
@@ -51,6 +51,7 @@ def run(data_dir: Path, get, now=None) -> int:
     tide = linz_tides.fetch_events(get, cache_dir, hours[0], hours[-1], now)
     field = openmeteo.fetch_wind_field(get, cache_dir, now)
     fine = cluster_wind.fetch(get, cache_dir, now)  # None unless an address is configured
+    boats = cluster_boats.fetch(get, cache_dir, now)  # the same
 
     if forecast["data"] is not None and not has_wind(forecast["data"], hours):
         message = "no wind values for the next seven days"
@@ -70,6 +71,8 @@ def run(data_dir: Path, get, now=None) -> int:
             message = "the newest run holds no hour of the next seven days"
             fine = {"data": None, "fetched_at": None, "stale": False, "message": message}
         sources.append(("cluster_wind", "Our own 1 km wind forecast", fine))
+    if boats is not None:
+        sources.append(("cluster_boats", "Boats in 3 m pictures", boats))
     for source_id, _, result in sources:
         log(summary(source_id, result))
 
@@ -105,6 +108,13 @@ def run(data_dir: Path, get, now=None) -> int:
             publish.write_json(published_dir / "wind_fine.json", document)
         else:
             log("wind_fine.json left as it was: no usable run from the cluster")
+    # The same for the boats counted in 3 m pictures: the last good count stays.
+    if boats is not None:
+        if boats["data"] is not None:
+            document = publish.build_planet_boats(now, boats["data"], boats["fetched_at"])
+            publish.write_json(published_dir / "boats_planet.json", document)
+        else:
+            log("boats_planet.json left as it was: no usable count from the cluster")
     if constants is None:
         log("currents.json left as it was: the constants could not be read")
     else:
@@ -112,6 +122,6 @@ def run(data_dir: Path, get, now=None) -> int:
             currents.publish_into(published_dir, constants, hours, now)
         except (OSError, ValueError, KeyError) as error:
             log(f"currents.json left as it was: {error}")
-    status = publish.build_status(now, sources, optional=("cluster_wind",))
+    status = publish.build_status(now, sources, optional=("cluster_wind", "cluster_boats"))
     publish.write_json(published_dir / "status.json", status)
     return 0 if forecast["data"] is not None else 1

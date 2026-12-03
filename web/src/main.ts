@@ -2,8 +2,9 @@ import "./style.css";
 import { drawCharts, type ChartSet } from "./charts";
 import { Currents } from "./currents";
 import { comfortClass, comfortSentence, compass, STYLES } from "./comfort";
-import { loadJson, type Conditions, type SeabedManifest, type Status, type Style, type TidePlace, type VectorField, type Zone } from "./data";
+import { loadJson, type Conditions, type PlanetBoats, type SeabedManifest, type Status, type Style, type TidePlace, type VectorField, type Zone } from "./data";
 import { BayMap } from "./map";
+import { PLANET_BOATS_SOURCE, PLANET_BOATS_URL, usable } from "./planetboats";
 import { store, stored } from "./storage";
 import { ago, buildDays, fmtDay, fmtHour, fmtTime, isDaylight, localParts, type Day } from "./time";
 
@@ -459,6 +460,11 @@ async function refresh(): Promise<void> {
     // Our own finer forecast, on trial. Not fetched in a browser that has asked to hide it.
     const fine = FINE_WIND ? await loadJson<VectorField>("/data/wind_fine.json").catch(() => null) : null;
     bayMap.setFineWind(fresh(fine) ? fine : null);
+    // Boats counted in 3 m pictures, on trial. Asked for only when the server says it has
+    // the source; with no address configured there the file does not exist.
+    const listed = status?.sources.some((source) => source.id === PLANET_BOATS_SOURCE) ?? false;
+    const boats = listed ? await loadJson<PlanetBoats>(PLANET_BOATS_URL).catch(() => null) : null;
+    bayMap.setPlanetBoats(usable(boats) ? boats : null);
     // Predicted tidal currents. The days themselves are fetched only if they are shown.
     bayMap.setCurrents(await Currents.load().catch(() => null));
     const times = conditions.hours.map((h) => Date.parse(h));
@@ -479,6 +485,7 @@ async function refresh(): Promise<void> {
   } catch (error) {
     console.error(error);
     if (!model) {
+      bayMap.setPlanetBoats(null);
       panel.classList.add("failed");
       $("readout").innerHTML = `<p class="rating" data-rating="none"><span class="rating-symbol" aria-hidden="true">?</span>
         <span>Conditions are not available right now. The map still works; please try again shortly.</span></p>`;

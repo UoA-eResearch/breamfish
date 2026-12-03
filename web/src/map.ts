@@ -14,7 +14,8 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { Protocol } from "pmtiles";
 import { comfortClass } from "./comfort";
-import { loadJson, type BoatGroup, type BoatsManifest, type ImageryManifest, type ReliefArchive, type SeabedManifest, type Season, type Style, type VectorField } from "./data";
+import { loadJson, type BoatGroup, type BoatsManifest, type ImageryManifest, type PlanetBoatGroup, type PlanetBoats, type ReliefArchive, type SeabedManifest, type Season, type Style, type VectorField } from "./data";
+import { TOO_FEW, creditLink, describeLayer, describeSquare, squaresGeoJson } from "./planetboats";
 import { compass } from "./comfort";
 import type { Currents } from "./currents";
 import { CURRENT_LOOK, FlowLayer, type FlowLook, WIND_LOOK } from "./flow";
@@ -64,10 +65,13 @@ function firstLabel(all: maplibregl.LayerSpecification[]): string | undefined {
   return all.find((layer) => layer.type === "symbol")?.id;
 }
 
-type OverlayChoice = Overlay | "snapper" | "boats" | "none";
+type OverlayChoice = Overlay | "snapper" | "boats" | "planet" | "none";
 const OVERLAYS: { id: OverlayChoice; label: string }[] = [
   { id: "snapper", label: "Snapper habitat" },
   { id: "boats", label: "Boats seen from space" },
+  // Boats counted in PlanetScope pictures by the cluster's monthly job. Offered only
+  // while the server publishes that count (planetboats.ts).
+  { id: "planet", label: "Boats in 3 m pictures (on trial)" },
   { id: "depth", label: "Depth" },
   { id: "quality", label: "How sure the depth is" },
   { id: "bottom", label: "Bottom type" },
@@ -238,6 +242,10 @@ export class BayMap {
   /** Boats seen from space: the manifest, and which passes are shown. */
   private boats: BoatsManifest | null = null;
   private boatGroup = (stored("boatGroup") ?? "all") as BoatGroup;
+  /** Boats in 3 m pictures: the published count, which boats are shown, and Planet's credit. */
+  private planet: PlanetBoats | null = null;
+  private planetGroup: PlanetBoatGroup = stored("planetGroup") === "under_way" ? "under_way" : "rest";
+  private planetCredit: HTMLElement | null = null;
   private overlay = (stored("overlay") ?? "snapper") as OverlayChoice;
   /** The season the habitat layer shows: the present one until another is picked. */
   private season: Season = "summer";
@@ -573,8 +581,14 @@ export class BayMap {
       hide("boats-fill");
       hide("boats-fixed");
     }
+    if (this.overlay !== "planet") {
+      hide("planet-fill");
+      hide("planet-fixed");
+    }
+    if (this.planetCredit) this.planetCredit.hidden = this.overlay !== "planet" || !this.planet;
     if (this.overlay === "snapper") void this.showHabitat();
     else if (this.overlay === "boats") this.showBoats();
+    else if (this.overlay === "planet") this.showPlanetBoats();
     else if (this.overlay !== "none") this.paintedLayer(`seabed-${this.overlay}`, this.overlay, 0.8);
     for (const id of ["contours", "contours-label"]) {
       map.setLayoutProperty(id, "visibility", this.contours ? "visible" : "none");
@@ -671,6 +685,70 @@ export class BayMap {
     }
     map.setLayoutProperty("boats-fill", "visibility", "visible");
     map.setLayoutProperty("boats-fixed", "visibility", "visible");
+  }
+
+  /**
+   * Boats in 3 m pictures, as the same 1 km squares, coloured by the boats seen for each
+   * clear pass, at rest or under way. A square clear on too few passes is veiled, not
+   * coloured. Planet's credit stands in the corner of the map for as long as it shows.
+   */
+  private showPlanetBoats(): void {
+    const map = this.map;
+    const doc = this.planet;
+    if (!doc) return;
+    const rgb = (name: string) => {
+      const [r, g, b] = this.colour(name);
+      return `rgb(${r}, ${g}, ${b})`;
+    };
+    const colours = doc.bands.labels.flatMap((_, i) => [i, rgb(`--boats-${i}`)]);
+    const fill = ["match", ["get", `${this.planetGroup}_band`], TOO_FEW, rgb("--veil"), ...colours, "rgba(0, 0, 0, 0)"] as unknown as maplibregl.ExpressionSpecification;
+    if (!map.getLayer("planet-fill")) {
+      map.addSource("planet-boats", { type: "geojson", data: squaresGeoJson(doc) });
+      const above = this.reliefLayers[0] ?? "contours";
+      map.addLayer({ id: "planet-fill", type: "fill", source: "planet-boats", paint: { "fill-color": fill, "fill-opacity": BOATS_OPACITY } }, above);
+      map.addLayer(
+        {
+          id: "planet-fixed",
+          type: "line",
+          source: "planet-boats",
+          filter: ["==", ["get", "fixed"], true],
+          paint: { "line-color": rgb("--boats-fixed"), "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1, 13, 2.5] },
+        },
+        above,
+      );
+      // Beside the layer, always in view: the map's own list of credits folds away.
+      const mark = el("div", "", "maplibregl-ctrl map-credit");
+      mark.append(creditLink(doc));
+      map.addControl({ onAdd: () => mark, onRemove: () => mark.remove() }, "bottom-left");
+      this.planetCredit = mark;
+    } else {
+      map.setPaintProperty("planet-fill", "fill-color", fill);
+    }
+    map.setLayoutProperty("planet-fill", "visibility", "visible");
+    map.setLayoutProperty("planet-fixed", "visibility", "visible");
+    if (this.planetCredit) this.planetCredit.hidden = false;
+  }
+
+  /**
+   * The count of boats in 3 m pictures, or null when the server publishes none fit to
+   * show. It can arrive before or after the map is ready, and again each time the page
+   * refreshes.
+   */
+  setPlanetBoats(doc: PlanetBoats | null): void {
+    // With no count the layer cannot be the one shown. The stored choice is left alone,
+    // so the layer comes back with the count.
+    const dropped = !doc && this.overlay === "planet";
+    if (dropped) this.overlay = this.habitat || !this.seabed ? "snapper" : "depth";
+    const same = doc === this.planet || (doc !== null && this.planet !== null && doc.made === this.planet.made);
+    if (same && !dropped) return;
+    this.planet = doc;
+    const source = this.map.getSource("planet-boats") as maplibregl.GeoJSONSource | undefined;
+    if (doc && source) {
+      source.setData(squaresGeoJson(doc));
+      this.planetCredit?.replaceChildren(creditLink(doc));
+    }
+    if (this.seabed) this.showSeabed();
+    this.renderControl();
   }
 
   /** The style of fishing chosen in the panel: it decides what the habitat layer greys out. */
@@ -818,6 +896,23 @@ export class BayMap {
       });
       groups.append(button);
     }
+    const states = el("div", "", "layers-seasons");
+    states.setAttribute("role", "group");
+    states.setAttribute("aria-label", "Which boats");
+    for (const id of ["rest", "under_way"] as PlanetBoatGroup[]) {
+      const button = el("button", id === "rest" ? "At rest" : "Under way");
+      button.type = "button";
+      button.dataset.group = id;
+      button.addEventListener("click", () => {
+        this.planetGroup = id;
+        store("planetGroup", id);
+        this.showSeabed();
+        render();
+      });
+      states.append(button);
+    }
+    /** The row that offers the boats in 3 m pictures: shown only while there is a count. */
+    let planetRow: HTMLElement | null = null;
     const render = () => {
       const chosen = OVERLAYS.find((o) => o.id === this.overlay)!;
       const group = this.boats?.groups.find((g) => g.id === this.boatGroup);
@@ -828,7 +923,9 @@ export class BayMap {
             ? `${chosen.label}: ${this.season}`
             : this.overlay === "boats"
               ? `Boats: ${(group?.label ?? "all passes").toLowerCase()}`
-              : `Seabed: ${chosen.label.toLowerCase()}`;
+              : this.overlay === "planet"
+                ? `Boats in 3 m pictures: ${this.planetGroup === "rest" ? "at rest" : "under way"}`
+                : `Seabed: ${chosen.label.toLowerCase()}`;
       key.replaceChildren();
       seasons.hidden = this.overlay !== "snapper";
       for (const button of seasons.children) {
@@ -838,6 +935,12 @@ export class BayMap {
       for (const button of groups.children) {
         button.setAttribute("aria-pressed", String((button as HTMLElement).dataset.group === this.boatGroup));
       }
+      states.hidden = this.overlay !== "planet" || !this.planet;
+      for (const button of states.children) {
+        button.setAttribute("aria-pressed", String((button as HTMLElement).dataset.group === this.planetGroup));
+      }
+      if (planetRow) planetRow.hidden = !this.planet;
+      for (const input of choices.querySelectorAll("input")) input.checked = input.value === this.overlay;
       if (this.overlay === "snapper" && this.habitat) {
         const { classes, reach, species } = this.habitat.manifest;
         const fifths = classes.labels.map((label, i) => swatch(`--habitat-${i + 1}`, label)).reverse();
@@ -872,6 +975,15 @@ export class BayMap {
           link,
           ".",
         );
+      } else if (this.overlay === "planet" && this.planet) {
+        const doc = this.planet;
+        const bands = doc.bands.labels.map((label, i) => swatch(`--boats-${i}`, label)).reverse();
+        const fixed = el("li", "Outlined: the Sentinel-2 count marks moorings, rocks or buoys here");
+        const outline = el("i", "", "layers-outline");
+        outline.style.borderColor = "var(--boats-fixed)";
+        fixed.prepend(outline);
+        key.append(...bands, swatch("--veil", doc.bands.too_few), fixed);
+        note.replaceChildren(...describeLayer(doc, this.planetGroup, METHODS));
       } else if (this.overlay === "depth") {
         key.append(...DEPTH_BANDS.map((band, i) => swatch(`--depth-${i}`, band.label)));
         note.textContent = "Depth at the lowest tides. Tap the water for details.";
@@ -961,6 +1073,7 @@ export class BayMap {
       });
       const row = el("label");
       row.append(input, label);
+      if (id === "planet") planetRow = row;
       choices.append(row);
     }
     const lines = el("input");
@@ -1033,7 +1146,7 @@ export class BayMap {
     const windRow = el("label", "", "layers-contours");
     windRow.append(wind, "Wind");
 
-    box.append(summary, choices, seasons, groups, linesRow, key, note);
+    box.append(summary, choices, seasons, groups, states, linesRow, key, note);
     if (this.reliefLayers.length) box.append(shadingRow, reliefNote);
     if (imagery) box.append(photoRow, pictureNote);
     box.append(windRow, windKey, windNote, tideRow, currentKey, currentNote);
@@ -1121,6 +1234,11 @@ export class BayMap {
       if (spot && this.overlay === "boats" && this.boats && map.getLayer("boats-fill")) {
         const square = map.queryRenderedFeatures(event.point, { layers: ["boats-fill"] })[0];
         if (square?.properties) content.append(describeBoats(square.properties, this.boats));
+      }
+      if (spot && this.overlay === "planet" && this.planet && map.getLayer("planet-fill")) {
+        const square = map.queryRenderedFeatures(event.point, { layers: ["planet-fill"] })[0];
+        const said = square?.properties ? describeSquare(this.planet, Number(square.properties.i), METHODS) : null;
+        if (said) content.append(said);
       }
       const line = el("p", "", "spot-current");
       this.currentLine = { popup, line, at: event.lngLat };

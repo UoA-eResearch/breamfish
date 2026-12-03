@@ -360,6 +360,193 @@ def build_fine_wind(now, run: dict, fetched_at) -> dict:
     }
 
 
+def boats_band(boats: int, seen: int) -> int | None:
+    """The band a square is drawn in: None when it was clear on too few passes to say,
+    0 when it was seen and held no boat, then one more for each break the boats seen
+    for each clear pass go past (config.PLANET_BOATS_BREAKS)."""
+    if seen < config.PLANET_BOATS_MIN_PASSES:
+        return None
+    if not boats:
+        return 0
+    return 1 + sum(1 for edge in config.PLANET_BOATS_BREAKS if boats / seen > edge)
+
+
+def boats_band_labels() -> list[str]:
+    def plain(value: float) -> str:
+        return f"{value:g}"
+
+    breaks = config.PLANET_BOATS_BREAKS
+    middle = [
+        f"{plain(low)} to {plain(high)}" for low, high in zip(breaks, breaks[1:], strict=False)
+    ]
+    return [
+        "Seen, no boat",
+        f"Up to {plain(breaks[0])} a pass",
+        *middle,
+        f"Over {plain(breaks[-1])} a pass",
+    ]
+
+
+def years_said(years: list[int]) -> str:
+    """2026, or 2025–2026: the years of the pictures, for Planet's credit line."""
+    return str(years[0]) if years[0] == years[-1] else f"{years[0]}–{years[-1]}"
+
+
+def build_planet_boats(now, count: dict, fetched_at) -> dict:
+    """The boats_planet.json document: the cluster's count of boats in 3 m pictures.
+
+    count is cluster_boats.parse's result. Everything the site says about the layer
+    is put together here: the totals, the band each square is drawn in, the words
+    and Planet's credit. The site only shows it. It is where boats were, never where
+    fish are, and it is on trial.
+    """
+    stages = count["stages"]
+    passes = count["passes"]
+    local = [p["t"].astimezone(config.NZ) for p in passes]
+    years = sorted({t.year for t in local})
+    clocks = sorted(t.strftime("%H:%M") for t in local)
+    at_stage = {stage: sum(1 for p in passes if p["stage"] == stage) for stage in stages}
+    groups = [("rest", "At rest"), ("under_way", "Under way")]
+    squares = []
+    for square in count["squares"]:
+        seen = sum(square["seen"])
+        entry = {"ring": square["ring"], "fixed": square["fixed"], "seen": seen}
+        for group, _ in groups:
+            boats = sum(square[group])
+            entry[group] = boats
+            entry[f"{group}_band"] = boats_band(boats, seen)
+        entry["by_stage"] = {key: square[key] for key in ("seen", "rest", "under_way")}
+        squares.append(entry)
+    weekend = sum(1 for p in passes if p["weekend"])
+    return {
+        "schema": 1,
+        "generated_at": iso_second(now),
+        "fetched_at": iso_minute(fetched_at),
+        "made": iso_minute(count["made"]),
+        # After this the cluster's job has plainly stopped, and the site stops showing it.
+        "show_until": iso_minute(count["made"] + config.PLANET_BOATS_MAX_AGE),
+        "on_trial": True,
+        "label": "Boats in 3 m pictures",
+        "square_m": 1000,
+        "first_pass": passes[0]["day"].isoformat(),
+        "last_pass": passes[-1]["day"].isoformat(),
+        "weekend_passes": weekend,
+        "stages": [
+            {"id": stage, "label": config.PLANET_BOATS_STAGES[stage], "passes": at_stage[stage]}
+            for stage in stages
+        ],
+        "turn_hours": count["turn_hours"],
+        "groups": [
+            {
+                "id": group,
+                "label": label,
+                "boats": sum(p[group] for p in passes),
+                "boats_per_pass": rounded(sum(p[group] for p in passes) / len(passes), 1),
+            }
+            for group, label in groups
+        ],
+        "passes": [
+            {
+                "t": iso_minute(p["t"]),
+                "day": p["day"].isoformat(),
+                "weekend": p["weekend"],
+                "stage": p["stage"],
+                "height_m": p["height_m"],
+                "clear": rounded(p["clear"], 0),
+                "squares_seen": p["squares_seen"],
+                "rest": p["rest"],
+                "under_way": p["under_way"],
+            }
+            for p in passes
+        ],
+        "min_passes": config.PLANET_BOATS_MIN_PASSES,
+        "bands": {
+            "breaks_per_pass": list(config.PLANET_BOATS_BREAKS),
+            "labels": boats_band_labels(),
+            "too_few": (
+                f"Clear on fewer than {config.PLANET_BOATS_MIN_PASSES} passes: too few to say"
+            ),
+        },
+        "squares": squares,
+        "fixed_squares": sum(1 for s in squares if s["fixed"]),
+        "check": {
+            "kept": 604,
+            "boats": 577,
+            "not_boats": 12,
+            "cannot_tell": 15,
+            "days": 6,
+            "judged_by": (
+                "Claude, the AI assistant that wrote the count's rules, by eye, in December 2026. "
+                "No person has checked it."
+            ),
+            "note": (
+                "From the trial the monthly count grew out of: everything "
+                "the rules kept on six days of pictures, and one day of the islands. A day "
+                "the rules had not seen gave 79 boats of 85 kept."
+            ),
+        },
+        "source": {
+            "name": "PlanetScope surface reflectance, 3 m, eight bands",
+            "licence": (
+                "Planet Education and Research Program, non-commercial. The pictures "
+                "themselves are not published here, and no boat's position is."
+            ),
+        },
+        # The line Planet's terms ask for beside anything made from its pictures, and
+        # how they ask to be cited among sources (docs/imagery.md).
+        "credit": f"Boat counts made from imagery © {years_said(years)} Planet Labs",
+        "credit_url": "https://www.planet.com",
+        "citation": (
+            f"Planet Team ({years[-1]}). Planet Application Program Interface: In Space for "
+            "Life on Earth. San Francisco, CA. https://api.planet.com."
+        ),
+        "note": "Where boats were when a satellite passed, not where fish are.",
+        "how": (
+            "Each month a few clear days of PlanetScope pictures, about 3 m to a pixel, are "
+            "searched for small spots brighter than the water around them, more than 30 m "
+            "from land. A spot is counted as a boat unless it is too small, has the colour "
+            "of rock, sand or sunlight on the water, looks like surf, lies in water too "
+            "ruffled to tell, or sits where other days show a rock. A boat with a wake, or "
+            "one that has moved between the colours of one picture, is counted as under "
+            "way; the others as at rest. Each 1 km square shows the boats seen in it for "
+            "each pass on which it was clear. The stage of the tide is the water level's "
+            f"at Marsden Point: within {count['turn_hours']:g} h of high or low water, or "
+            "rising or falling between."
+        ),
+        "limits": [
+            (
+                f"The pictures here were taken between {clocks[0]} and {clocks[-1]} New "
+                "Zealand time. Where boats are at dawn, at dusk or at night is not in it."
+            ),
+            (
+                f"There are {len(passes)} passes, {weekend} of them on weekends or holidays, "
+                "because clear weekends are chosen first. It is where boats were on fine "
+                "days off, not on an ordinary day."
+            ),
+            (
+                "A boat at rest may be fishing, at anchor for lunch or on a mooring. A boat "
+                "under way is going somewhere. Neither says where fish are."
+            ),
+            (
+                "A boat with a dark or red top can be taken for rock and left out, and a "
+                "wave breaking well off a beach has been counted as a boat."
+            ),
+            (
+                "Days with sun glint or cloud are avoided, and water too ruffled to tell is "
+                "left out of the day, so a square is not seen on every pass."
+            ),
+            (
+                "With so few passes a difference of a boat or two between neighbouring "
+                "squares means nothing."
+            ),
+            (
+                "The stage of the tide is the level's. The current in the harbour turns "
+                "later than the level does."
+            ),
+        ],
+    }
+
+
 def build_status(now, sources: list, optional: tuple = ()) -> dict:
     """The status.json document. sources is a list of (id, name, fetch result).
 
