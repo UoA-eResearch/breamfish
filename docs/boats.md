@@ -113,6 +113,8 @@ about 440 km²). `planet_order.py days` lists the days on which one satellite's 
 pictures cover that box: 15 between November 2025 and August 2026.
 
 The count would be run again on those pictures by the same steps. Planet's terms, as
-the owner read them on 3 December 2026: under the education and research plan the
-pictures may be shown in a web application such as this one, the original files may not
-be shared, and nothing may be used commercially. So the files stay out of this repo.
+the owner read them on 3 December 2026: under the education and research plan, things
+made from the pictures (map tiles, counts) may be published in an application such as
+this one; the files as ordered may not be handed on unaltered; and nothing may be used
+commercially. So the ordered files stay out of this repo, and what is made from them
+may go in.

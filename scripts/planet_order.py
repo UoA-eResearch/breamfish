@@ -12,8 +12,9 @@ may cost; nothing is ordered without `--place`. **An order uses download quota**
 (docs/boats.md): about the area of each picture inside the box, added up. `fetch`
 waits for the order and downloads it to data/planet/raw/ORDER_ID/, which git ignores.
 
-The pictures are Planet's and must never be committed: the terms of the plan allow
-showing them in a web application but not sharing the files (docs/data-sources.md).
+The files as ordered must never be committed: the terms of the plan allow publishing
+what is made from them (map tiles, counts) but not handing on the files themselves
+(docs/data-sources.md).
 
 The key comes from the environment (PL_API_KEY), as for scripts/planet_search.py, and
 is sent only to api.planet.com. Request shapes are from Planet's Orders API pages
