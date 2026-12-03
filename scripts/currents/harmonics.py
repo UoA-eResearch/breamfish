@@ -2,12 +2,16 @@
 
 Run on the cluster, where the output is (about 5 GB):
 
-    python harmonics.py RUN_DIR OUT.npz
+    python harmonics.py RUN_DIR OUT.npz [WAVES]
 
 with this directory's parent and src/ on PYTHONPATH. Days before SKIP_DAYS are the model
-filling up and settling and are not used. The last DAYS_OF_CHECK are held back: the
+filling up and settling and are not used. The last CHECK_DAYS are held back: the
 constants are fitted without them and then used to predict them, which is the test of
-whether the list of constituents is long enough.
+whether the list of constituents is long enough. WAVES is a list to fit in place of all
+that harmonic.py knows, with commas between, for trying a shorter list on the same days.
+
+2MS2 is 0.073 degrees an hour from 2N2, the closest pair: the usual rule asks for 205
+days to tell them apart.
 """
 
 from __future__ import annotations
@@ -27,7 +31,7 @@ CHECK_DAYS = 15
 FIELDS = {"elevation": "e", "depthAverageVelX": "u", "depthAverageVelY": "v"}
 
 
-def main(run: str, out: str) -> None:
+def main(run: str, out: str, waves: str = "") -> None:
     import netCDF4
 
     files = sorted(glob.glob(f"{run}/outputs/out2d_*.nc"), key=lambda p: int(p.split("_")[-1][:-3]))
@@ -48,7 +52,8 @@ def main(run: str, out: str) -> None:
     seconds = np.concatenate(seconds)
     times = [START + timedelta(seconds=float(s)) for s in seconds]
     fitted = seconds < seconds[-1] - CHECK_DAYS * 86400
-    names = harmonic.NAMES
+    names = tuple(waves.split(",")) if waves else harmonic.NAMES
+    assert set(names) <= set(harmonic.NAMES), "a wave harmonic.py does not know"
     train = analysis.design([t for t, k in zip(times, fitted, strict=True) if k], names, False)
     # The test days' columns continue the same angles.
     full = analysis.design(times, names, False)
@@ -75,4 +80,4 @@ def main(run: str, out: str) -> None:
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:3])
+    main(*sys.argv[1:4])
