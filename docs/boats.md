@@ -162,7 +162,7 @@ stays under `data/planet/`, which git ignores. The numbers below are from that r
 | Shore | 200 m from anything not water | 30 m: a mixed pixel is 3 m wide, and boats moor and anchor close in |
 | Spots | brighter in near-infrared than the whole scene's water, by one figure | brighter than the water within about 100 m, by 6 times that water's own variation and never less than 0.02. Glint and slicks change the water from one part of a picture to the next, and the pictures of a pass differ in brightness |
 | Pictures of the pass | one scene | three, overlapping. A place belongs to the first picture that covers it, so a boat is counted once |
-| Judge | a vision model on the cluster's GPU, then five checks | four rules on size, place and colour, on this Mac. No vision model, and the ordered files did not leave this machine |
+| Judge | a vision model on the cluster's GPU, then five checks | four rules on size, place and colour, on this Mac. The vision model was asked afterwards, as a comparison (below) |
 | At rest or under way | not told apart | a wake at least 30 m long and three times its width, or a spot that sits in a different place in bands taken a moment apart, is under way |
 
 A vision model was needed at 10 m because a boat there is a pixel or two, and only what
@@ -249,6 +249,56 @@ certain, 52 likely) and 45 under way.**
   Wet sand is dark in near-infrared, so a drying bank reads as water with bright things
   on it. A charted coastline and drying line would do this better than a brightness
   rule.
+
+### The vision model, as a comparison
+
+The numbers above are from the rules alone. Afterwards, on 3 December 2026 and with the
+owner's agreement, the 223 candidate pictures (not the ordered files) were copied to
+private storage on the cluster and shown to the model the Sentinel-2 count uses,
+Qwen3-VL-8B on the L4, by `scripts/planet_boats_ask.py`. It was asked whether the thing
+in the middle is a boat, land, glint or something else, and of each boat whether it is
+moving or still. It was asked twice over: with no examples, and after eight pictures
+with their answers (four boats, two of land, two of glint), all taken from the two
+parts of the box the rules were first set on. The job took 45 minutes, of which the
+asking took two; the rest was starting the model.
+
+Against the same by-eye labels:
+
+| Judge | Asked | Kept as boats | Boats | Not boats | Can't tell | Boats it dropped |
+|---|---|---|---|---|---|---|
+| Model, no examples | 223 | 24 | 24 | 0 | 0 | 135 |
+| Model, eight examples | 215 | 150 | 144 | 3 | 3 | 11 |
+| Final rules, the same 215 | 215 | 160 | 152 | 5 | 3 | 3 |
+
+And on the 102 candidates from the part of the box that gave neither the first rules
+nor the examples:
+
+| Judge | Kept as boats | Boats | Not boats | Can't tell | Boats it dropped |
+|---|---|---|---|---|---|
+| Model, eight examples | 73 | 70 | 2 | 1 | 5 |
+| First rules | 99 | 75 | 22 | 2 | 0 |
+| Final rules (set after seeing this part) | 77 | 73 | 3 | 1 | 2 |
+
+- **With no examples the model is no use here.** It called 199 of the 223 glint,
+  moored boats and boats with wakes among them.
+- **With eight examples it does about as well as the rules.** The two agree on 195 of
+  215. On the part neither had seen it kept 2 false boats where the first rules kept
+  22: it knew rocks and banks from two pictures of land, where the rules needed two
+  more checks.
+- **It keeps boats that are not white.** Of the three boats the ground rule drops, it
+  kept the pink one in Urquharts Bay and the orange vessel. The 11 boats it dropped are
+  mostly small dim spots, and two boats with wakes.
+- **It is worse at telling a boat at rest.** Of the 144 boats it kept, it called 17
+  boats at rest moving. The rules are wrong on 5 of 152.
+
+The by-eye labels were made by the same assistant that wrote the rules, so they may
+lean the rules' way. A person's labels on a sample would settle that.
+
+So the model is not needed to count this day, and is a sound second opinion: the rules
+to find the spots and to tell rest from under way, the model to say what a spot is
+where the colour rule is weakest. Asking is cheap once the model is up. Only pictures
+of candidates go to the cluster, into `/project/breamfish/planet-trial/`, which only
+the `breamfish` account can read. Nothing from it is published.
 
 ### Where the boats at rest were
 
@@ -356,7 +406,7 @@ anchoring areas, say 150 km², it is about two months, and more days become usab
 a small box is more often covered by one clear picture. This step should wait for those
 areas and for the four days above.
 
-What would make it not worth going on: if the four days show the rules failing on
-ordinary days (a breeze, some cloud) in ways rules cannot fix. Then the choice is a
-vision model on the cluster, which needs the owner to say how the pictures get there.
-The cluster's results container is public and must not hold them.
+What would make it not worth going on: if the four days show both the rules and the
+vision model failing on ordinary days (a breeze, some cloud). Each new day should be
+judged by both, as this one was. The cluster's results container is public and must
+never hold the pictures.
