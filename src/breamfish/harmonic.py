@@ -32,11 +32,20 @@ PRIMARY = {
     "S2": ((2, 0, 0, 0), 0.0, None),
     "K2": ((2, 0, 2, 0), 0.0, "K2"),
 }
-# Waves made in shallow water, as sums of the ones above.
+# Waves made in shallow water, where the ones above work on each other: each is a sum of
+# them, or one taken from another (2MS2 is twice M2 less S2). The sun and moon also make
+# waves at the speeds of 2MS2 and 2MN2, called mu2 and L2. The tide model is not driven
+# with those, so what it has at these speeds was made in shallow water.
 COMPOUND = {
+    "MSf": {"S2": 1, "M2": -1},
+    "2MS2": {"M2": 2, "S2": -1},
+    "2MN2": {"M2": 2, "N2": -1},
+    "MO3": {"M2": 1, "O1": 1},
+    "MK3": {"M2": 1, "K1": 1},
     "MN4": {"M2": 1, "N2": 1},
     "M4": {"M2": 2},
     "MS4": {"M2": 1, "S2": 1},
+    "S4": {"S2": 2},
     "2MN6": {"M2": 2, "N2": 1},
     "M6": {"M2": 3},
     "2MS6": {"M2": 2, "S2": 1},
@@ -98,7 +107,9 @@ def argument(name: str, t: datetime, corrected: bool = True) -> tuple[float, flo
         f, angle = 1.0, 0.0
         for part, n in COMPOUND[name].items():
             pf, pa = argument(part, t, corrected)
-            f *= pf**n
+            # A wave taken away still adds its share of the moon's slow change in size;
+            # only its angle is taken off.
+            f *= pf ** abs(n)
             angle += n * pa
         return f, angle % 360.0
     multiples, constant, kind = PRIMARY[name]

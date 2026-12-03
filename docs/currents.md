@@ -50,6 +50,8 @@ What has been published ([data-sources.md](data-sources.md)) is 1.1 to 1.3 m/s a
 
 **Friction.** Two other values were run for four days, for information; neither was kept. 0.020 made the entrance 5 to 7% faster and the level at the gauge a little worse (2.8 cm against 2.3 over those days); 0.030 made it 3 to 8% slower with no change at the gauge. So the gauge cannot choose between 0.025 and 0.030, and the speeds are no better known than that. The head of the harbour is more sensitive (the range near Portland moves between 2.67 and 2.82 m) and has no gauge here to check it.
 
+**Waves the fit does not have yet.** Since 3 December 2026 `harmonic.py` knows six more waves that shallow water makes: MSf, 2MS2, 2MN2, MO3, MK3 and S4. They are for the next run, which is a year long; the committed constants were fitted without them. 2MS2 is the closest of them to a wave already fitted (2N2), and the usual rule asks for 205 days to tell the two apart. Fitted to the Marsden Point gauge record with the other sixteen, the gauge has 2.4 cm at 2MS2's speed, 2.2 cm at 2MN2's and 1.7 cm at MSf's; the other three are under 4 mm. The sun and moon make waves of their own at the first two speeds (mu2 and L2). The model's boundary does not carry those, so the gauge is expected to show more there than the model.
+
 ## What it leaves out
 
 - Wind, waves, rain in the rivers and ocean currents. In the open bay, where the tide runs at under 0.1 m/s, those are often the larger part.
