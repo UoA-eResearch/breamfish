@@ -3,7 +3,7 @@
 
     uv run python scripts/planet_boats.py land LAND.tif ORDER_DIR ORDER_DIR ...
     uv run python scripts/planet_boats.py scan ORDER_DIR OUT_DIR --land LAND.tif
-    uv run python scripts/planet_boats.py judge OUT_DIR
+    uv run python scripts/planet_boats.py judge OUT_DIR --other-days OUT_DIR OUT_DIR ...
     uv run python scripts/planet_boats.py sheet OUT_DIR --sample 60
     uv run python scripts/planet_boats.py compare OUT_DIR
     uv run python scripts/planet_boats.py tide TIDES.csv 2026-01-10T22:52:29Z
@@ -14,7 +14,9 @@ ORDER_DIR (data/planet/raw/<order>/PSScene), finds what might be boats, judges e
 one, and writes OUT_DIR/candidates.json and a small colour picture of each under
 OUT_DIR/chips/. Without --land it takes the land from the day's own pictures, which
 fails on a day of sun glint. `judge` judges a scan's candidates again after a rule
-has changed, without reading the pictures. `sheet` lays a random sample of the
+has changed, without reading the pictures. With --other-days, `scan` and `judge` also
+drop what other days show to be a rock (fixed()); without it that check is not made,
+and a `judge` without it undoes one made before. `sheet` lays a random sample of the
 kept and of the dropped candidates out as two sheets of pictures, for judging by eye.
 `compare` sets the boats against the Sentinel-2 layer's squares. `tide` says where a
 moment fell in the tide at Marsden Point, from one of LINZ's yearly tables (the
@@ -43,6 +45,9 @@ boats-map.py), changed for pixels of 3 m instead of 10 m:
   rest       a boat with a wake longer than WAKE_M, or whose bright spot sits in a
              different place in bands taken a moment apart, is under way. The rest
              are at rest or moving too slowly to tell.
+  fixed      a rock awash is white water one day and bare rock another. A spot where
+             other days' counts dropped ground is fixed, not a boat. This needs
+             the counts of several days of the same place.
   once       pictures of one pass overlap. A place is searched in the first picture
              that covers it, and a spot within SAME_M of one already found in
              another picture is the same boat.
@@ -97,6 +102,8 @@ SURF_M = 75  # see judge()
 ROUGH_M = 1000  # see rough()
 ROUGH_COUNT = 20
 ROUGH_SHORE_M = 100
+FIXED_M = 30.0  # see fixed()
+FIXED_DAYS = 2
 
 # At rest or under way.
 WAKE_M = 30.0
@@ -141,7 +148,8 @@ def judge(c: dict) -> tuple[bool, str]:
               So is a boat making a wake that close in, which is rare, and a large
               vessel lying at a wharf, which this drops.
 
-    One more check needs the other candidates, and is made by rough(). The
+    Two more checks need more than the one candidate: rough() the day's other
+    candidates, and fixed() other days' counts. The
     Sentinel-2 count's other checks have no like here yet. Its near-infrared floor is
     the floor the spots are found at (SEED_FLOOR). Its cloud check has none: Planet's
     cloud mask calls some wakes cloud and misses some small clouds. Its check for fixed
@@ -174,6 +182,28 @@ def rough(places: list[tuple[float, float]], glints: list[tuple[float, float]]) 
     """
     return [
         sum(1 for gx, gy in glints if math.hypot(gx - x, gy - y) <= ROUGH_M) >= ROUGH_COUNT
+        for x, y in places
+    ]
+
+
+def fixed(
+    places: list[tuple[float, float]], grounds: list[list[tuple[float, float]]]
+) -> list[bool]:
+    """Which places hold something that does not move from day to day: a rock, not a boat.
+
+    grounds has one list for each other day: the places of the spots that day's count
+    dropped as ground. A place within FIXED_M of such a spot on FIXED_DAYS or more of
+    those days is fixed. Three rocks off Ocean Beach showed the need: bare rock on most
+    days and dropped as ground, white water near high water and kept as boats.
+    A boat on a mooring is in one place day after day too, but it is white every day
+    and is never dropped as ground. One day is not enough, because a boat can lie where
+    another day had a patch of glint. Over the six days held, two days dropped five
+    false boats and no boat; the figures were set on those days and tested on none.
+    This is the Sentinel-2 count's check for fixed things.
+    """
+    return [
+        sum(any(math.hypot(gx - x, gy - y) <= FIXED_M for gx, gy in day) for day in grounds)
+        >= FIXED_DAYS
         for x, y in places
     ]
 
@@ -642,6 +672,7 @@ def scan(
     out_dir: Path,
     box: tuple[float, float, float, float] | None,
     land_path: Path | None = None,
+    other_days: list[Path] | None = None,
 ) -> dict:
     import numpy as np
     import rasterio
@@ -732,7 +763,7 @@ def scan(
             flush=True,
         )
 
-    finish(candidates)
+    finish(candidates, other_grounds(out_dir, other_days))
     record = {"scenes": scenes, "candidates": candidates}
     (out_dir / "candidates.json").write_text(json.dumps(record, indent=1))
     return record
@@ -756,11 +787,32 @@ def _cover(valid, tr):
     return covers
 
 
-def finish(candidates: list[dict]) -> None:
-    """The judge, at rest or under way, and the mooring fields, written into each candidate."""
+def other_grounds(out_dir: Path, other_days: list[Path] | None) -> list[list[tuple[float, float]]]:
+    """For fixed(): what each other day's count dropped as ground. out_dir itself is left out."""
+    grounds = []
+    for other in other_days or []:
+        if other.resolve() == out_dir.resolve():
+            continue
+        record = json.loads((other / "candidates.json").read_text())
+        grounds.append([(c["x"], c["y"]) for c in record["candidates"] if c["why_not"] == "ground"])
+    return grounds
+
+
+def finish(candidates: list[dict], grounds: list[list[tuple[float, float]]] | None = None) -> None:
+    """The judge, at rest or under way, and the mooring fields, written into each candidate.
+
+    grounds is what other days' counts dropped as ground, a list for each day, for the
+    check for fixed things. Without it that check is not made.
+    """
     for c in candidates:
         c["boat"], c["why_not"] = judge(c)
         c.pop("mooring_field", None)
+    kept = [c for c in candidates if c["boat"]]
+    for c, is_fixed in zip(
+        kept, fixed([(c["x"], c["y"]) for c in kept], grounds or []), strict=True
+    ):
+        if is_fixed:
+            c["boat"], c["why_not"] = False, "fixed"
     glints = [
         (c["x"], c["y"])
         for c in candidates
@@ -808,16 +860,19 @@ def sheet(out_dir: Path, sample: int, seed: int) -> None:
 def main(argv: list[str]) -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
+    others_help = "OUT_DIRs of other days of the same place, for the check for fixed things"
     p = sub.add_parser("scan")
     p.add_argument("order_dir", type=Path)
     p.add_argument("out_dir", type=Path)
     p.add_argument("--box", type=float, nargs=4, metavar=("WEST", "SOUTH", "EAST", "NORTH"))
     p.add_argument("--land", type=Path, help="the land file made by the land command")
+    p.add_argument("--other-days", type=Path, nargs="*", help=others_help)
     p = sub.add_parser("land")
     p.add_argument("out", type=Path, help="where to write it, under data/planet/")
     p.add_argument("order_dirs", type=Path, nargs="+", help="PSScene folders of several days")
     p = sub.add_parser("judge", help="judge the candidates of a scan again, without the pictures")
     p.add_argument("out_dir", type=Path)
+    p.add_argument("--other-days", type=Path, nargs="*", help=others_help)
     p = sub.add_parser("sheet")
     p.add_argument("out_dir", type=Path)
     p.add_argument("--sample", type=int, default=60)
@@ -846,7 +901,7 @@ def main(argv: list[str]) -> None:
             print(text, json.dumps(tide_stage(events, when)))
     elif args.command == "scan":
         box = tuple(args.box) if args.box else None
-        record = scan(args.order_dir, args.out_dir, box, args.land)
+        record = scan(args.order_dir, args.out_dir, box, args.land, args.other_days)
         boats = [c for c in record["candidates"] if c["boat"]]
         print(f"{len(record['candidates'])} candidates, {len(boats)} kept as boats")
     elif args.command == "land":
@@ -854,7 +909,7 @@ def main(argv: list[str]) -> None:
     elif args.command == "judge":
         path = args.out_dir / "candidates.json"
         record = json.loads(path.read_text())
-        finish(record["candidates"])
+        finish(record["candidates"], other_grounds(args.out_dir, args.other_days))
         path.write_text(json.dumps(record, indent=1))
         boats = [c for c in record["candidates"] if c["boat"]]
         print(f"{len(record['candidates'])} candidates, {len(boats)} kept as boats")

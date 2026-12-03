@@ -643,20 +643,54 @@ with the rule's answer in view.
 places off Ocean Beach hold a candidate on every one of the six days. When the rocks
 stand dry they are dropped as ground; when the sea breaks white over them they pass
 for boats. That is the Sentinel-2 count's check for fixed things, which the trial
-never had because it needs many days. With six days held it can be tried: a kept spot
-within 30 m of a spot dropped as ground on two or more other days. Run over the six
-days as a sum, not applied, it would drop five false boats (three here, one each on
-7 December and 7 February) and no boat. It was set while looking at this day, so this
-day cannot test it.
+never had because it needs many days.
 
 **Boats by eye on 5 July**: 82 in the box, 79 kept and 3 dropped.
+
+### The check for fixed things
+
+Added afterwards on 3 December 2026, with the owner's agreement. It is in `fixed()`:
+a kept spot within 30 m of a spot that other days' counts dropped as ground, on two or
+more of those days, is a rock and not a boat. `scan` and `judge` make the check when
+given the other days' output folders:
+
+```bash
+uv run python scripts/planet_boats.py judge data/planet/boats/<day> --other-days data/planet/boats/<day> ...
+```
+
+A boat on a mooring is in one place day after day too, but it is white every day and
+is never dropped as ground. Two days are asked for, not one, because one day's patch
+of glint can lie where another day has a boat: with one day the check would have
+dropped six boats.
+
+Run over the six days of the boats box, it drops five false boats and no boat: the
+three of 5 July, one of 7 December and one of 7 February. All five are the three
+rocks off Ocean Beach, so that is all it has been shown to do. It was set while
+looking at 5 July, which is therefore no longer a test of anything: the figures of
+that day in the section above are the test, and the table below is not.
+
+| Day | Kept | Boats by eye | Not boats | Can't tell |
+|---|---|---|---|---|
+| Sun 11 January 2026 | 160 | 153 | 4 | 3 |
+| Thu 6 November 2025 | 36 | 35 | 1 | 0 |
+| Sun 7 December 2025 | 73 | 63 | 4 | 6 |
+| Sat 7 February 2026 | 121 | 115 | 1 | 5 |
+| Sun 14 June 2026 | 118 | 118 | 0 | 0 |
+| Sun 5 July 2026 | 82 | 79 | 2 | 1 |
+| The islands, 14 June 2026 | 14 | 14 | 0 | 0 |
+| All | 604 | 577 | 12 | 15 |
+
+The islands have one day, so the check cannot be made there. A place needs three
+days held before it can be made at all.
 
 ### What to do next
 
 1. **Have a person check a sample.** Every by-eye figure here was made by the
    assistant that wrote the rules.
-2. **Add the check for fixed things**, as set out above, and test it on the next day
-   ordered. It is the one change the fresh day asks for.
+2. **Test the check for fixed things on the next day ordered.** It was the one change
+   the fresh day asked for, and it has been shown on three rocks only. The wave
+   breaking 83 m off the beach is still kept: the surf rule's 75 m is not far enough
+   out when a swell runs at high water.
 3. **Choose days that will not have glint**, even now. The mended count no longer
    takes glint for boats, but it cannot count boats inside it: on 6 November a third
    of the box's water was left out. Winter passes are the safe choice: both winter

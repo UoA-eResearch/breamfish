@@ -1,5 +1,6 @@
 """The pure parts of the PlanetScope boat-count trial (scripts/planet_boats.py)."""
 
+import json
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -61,6 +62,52 @@ def test_rough_water_is_where_many_glints_lie_within_reach():
     assert pb.rough(places, near) == [True, False, False]
     assert pb.rough(places, near[1:]) == [False, False, False]
     assert pb.rough([], near) == []
+
+
+def test_fixed_is_where_other_days_dropped_ground_twice_or_more():
+    rock, glint_once, mooring = (0.0, 0.0), (500.0, 0.0), (900.0, 0.0)
+    days = [
+        [(10.0, 5.0)],  # the rock, bare
+        [(-8.0, 12.0), (505.0, 0.0)],  # the rock again, and a patch of glint
+        [(0.0, pb.FIXED_M + 1.0)],  # something just out of reach of the rock
+        [],
+    ]
+    assert pb.fixed([rock, glint_once, mooring], days) == [True, False, False]
+    assert pb.fixed([rock], days[:1]) == [False]
+    # Two spots near it on one day are still one day.
+    assert pb.fixed([rock], [[(1.0, 0.0), (2.0, 0.0)]]) == [False]
+    assert pb.fixed([rock], []) == [False]
+
+
+def test_finish_drops_white_water_on_a_rock_that_other_days_saw_bare(tmp_path):
+    def day(name, candidates):
+        folder = tmp_path / name
+        folder.mkdir()
+        (folder / "candidates.json").write_text(json.dumps({"candidates": candidates}))
+        return folder
+
+    def at(x, y, **changes):
+        return {**candidate(**changes), "x": x, "y": y}
+
+    def judged(*candidates):
+        pb.finish(list(candidates))
+        return list(candidates)
+
+    # Two days saw the rock bare; a third had a boat there and a red boat elsewhere.
+    bare = [day(f"bare{i}", judged(at(3.0 * i, 0.0, white=0.4))) for i in range(2)]
+    busy = day("busy", judged(at(0.0, 0.0), at(400.0, 0.0, white=0.4)))
+    today = tmp_path / "today"
+    awash, boat, by_red_boat = at(5.0, 5.0), at(200.0, 0.0), at(410.0, 0.0)
+    day("today", [awash, boat, by_red_boat])
+    grounds = pb.other_grounds(today, [*bare, busy, today])
+    assert [len(g) for g in grounds] == [1, 1, 1]  # today itself is left out
+    pb.finish([awash, boat, by_red_boat], grounds)
+    assert (awash["boat"], awash["why_not"], awash["state"]) == (False, "fixed", None)
+    assert boat["boat"]
+    assert by_red_boat["boat"]  # ground there on one day only
+    # Without the other days the check is not made.
+    pb.finish([awash, boat, by_red_boat])
+    assert awash["boat"]
 
 
 def test_finish_drops_a_boat_in_rough_water_and_keeps_one_in_a_mooring_field():
