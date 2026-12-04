@@ -96,7 +96,7 @@ The measured speeds are means over 50 minutes, because single readings jump abou
 - **Direction.** 26° apart. The file does not say whether its bearings are from true north or from the meter's compass. A compass here points east of true north by about 20°, which is the way the gap goes and most of its size; that figure is from memory and was not looked up for 2016, so the gap is left as found.
 - **The level, by the way.** The meter's depth follows the model's level at the gauge to 6 cm, with 0.99 of its range.
 
-What this is worth: one day, at one place, on a bank where the tide runs at a fifth of its speed at the entrance. It says nothing of the channel, where the forecast's named places are. And three things are not known that could each account for part of what differs. The file does not say at what height the speed was taken, or whether it is the average over the depth, which is what the model gives. The depth at the meter was about 1.8 m below the mean level of those two days, where the model's point is 1.4 m below mean sea level: the seabed differs, or the sea stood high. The wind of those two days was not looked up; the paper says the waves were under 5 cm.
+What this is worth: one day, at one place, on a bank where the tide runs at a fifth of its speed at the entrance. It says nothing of the channel, where the forecast's named places are. And three things are not known that could each account for part of what differs. The file does not say at what height the speed was taken, or whether it is the average over the depth, which is what the model gives. The meter had about 1.8 m of water over it when the model's sea is at its mean level, where the model's point has 1.4 m and the points within 100 m of it 1.2 to 1.7 m: the seabed differs, or the sea stood high on those two days. The wind of those two days was not looked up; the paper says the waves were under 5 cm.
 
 How the file's times were read. It counts in "year days" and does not say from when or in which zone. Four readings were tried against the model's level (1 January as day 1 or day 0, New Zealand standard time or UTC). With 1 January as day 0 and New Zealand standard time, so that the record starts at noon on 1 June, depth and level are 6 cm apart; the other three leave 17 to 35 cm. The paper says June. This leans on the model's level keeping time, which LINZ's table (above) says it does to a few minutes.
 
@@ -222,6 +222,42 @@ So the old record and the newer table disagree about M4, and the model sides wit
 4. Each run is set against the first 33 days of the year the site's file is from, which has the same start and the same open edge (`scripts/currents/trials.py`). Both are fitted the same way: the hours after the first three days, with thirteen waves (O1, K1, N2, M2, S2, Mm, MSf, MN4, M4, MS4, 2MN6, M6 and 2MS6). Thirty days cannot tell the others apart.
 
 How far a 30-day fit can be trusted was tried on the year's own output. The first 30 days give M4 as 0.99 cm at 111.2°, where the whole year's 25-wave fit gives 1.00 cm at 109.8°. Four other stretches of 30 days gave 0.99 to 1.03 cm and 107.2° to 110.3°. So a run has to move M4 by more than about 0.05 cm to be seen at all.
+
+### What the two runs showed
+
+Both ran on 5 December 2026, each on one node: 25 minutes for the lower sea and 33 for the half step. Each is set against the first 33 days of the site's year, all three fitted with the thirteen waves (`scripts/currents/trials.py`). The peak off Home Point is this fit's, at the model's own point, so it is not the figure the site prints.
+
+| | The site's year | Sea 7 cm lower | 30 second step |
+|---|---|---|---|
+| M4 at the gauge | 0.99 cm at 111.2° | 0.97 cm at 113.2° | 1.03 cm at 108.0° |
+| M4, moved by | | 0.04 cm | 0.07 cm |
+| M4, from the 1984 to 1985 record's | 0.79 cm | 0.76 cm | 0.85 cm |
+| MN4 | 0.39 cm at 103.1° | 0.39 cm at 105.1° | 0.41 cm at 98.7° |
+| MS4 | 0.34 cm at 213.2° | 0.33 cm at 215.6° | 0.36 cm at 209.5° |
+| M6 | 1.14 cm at 345.5° | 1.19 cm at 343.8° | 1.15 cm at 346.9° |
+| M2 | 88.01 cm at 221.4° | 88.02 cm at 221.3° | 87.96 cm at 221.4° |
+| Ordinary peak off Home Point | 1.078 m/s | 1.070 (-0.7%) | 1.055 (-2.1%) |
+| High waters, against the year's | | 0.07 min earlier | 0.08 min later |
+| Low waters, against the year's | | 0.17 min earlier | 0.22 min later |
+| The tide rises, falls | 374.9, 370.5 min | 375.0, 370.4 | 374.7, 370.6 |
+
+**The sea of 1984 and 1985.** A sea 7 cm lower moves the model's M4 by 0.04 cm, which is less than a 30-day fit can see. It does turn M4 and its two neighbours the way of the old record, but by 2° of the 36° between them. So the sea's level is not why the old record's M4 differs from the model's. Of the candidates that leaves the seabed, which in the model is from surveys of 1999 to 2025 with a dredged entrance, and the record itself. Neither can be tested with what is here. Nothing is taken up, as the rule said.
+
+**Half the time step.** M4 moved by 0.07 cm, under the rule's 0.1 cm, and away from the old record. High and low waters moved by a tenth and a fifth of a minute. The ordinary peak off Home Point fell by 2.1%, which is over the rule's 1%.
+
+**The rule misread that line, and the year at 30 seconds has not been run.** The rule took a smaller step to be the more exact one, so that any change on halving it would show 60 seconds to be too coarse. That was written without reading the model's manual on the point. The manual (schism-dev.github.io, "Grid generation" and "Typical workflow", read on 5 December 2026 after the runs) says otherwise:
+
+- The usual step is larger than ours: "100-400s step for barotropic applications".
+- The model has "a somewhat opposite requirement" to other models: the step must be large enough for the mesh (a number it calls CFL over 0.4), "otherwise numerical diffusion in ELM would ruin your results". ELM is the way the model carries the water's momentum along.
+- "For a given mesh, the errors changes with Δt in a nonlinear manner."
+
+So a change on halving the step does not say which step is nearer the truth. Smaller can be worse. On this mesh, by the manual's own formula with the depth at mean sea level, 60 seconds passes on all but 0.1% of the elements and 30 seconds on all but 1.2%, both on drying flats; the entrance is far inside (23 at 60 seconds). At 15 seconds 41% of the area fails, which is the open bay. At 120 and 240 seconds every element passes. No reason for the 60 seconds was written down when it was chosen, on 29 November 2026. It is under the manual's usual range and inside its requirement.
+
+**5. Added to the rule on 5 December 2026**, after the two runs above and before the two it is about. Two more runs of 33 days, at 120 and 240 seconds: both inside the manual's range. With the 30 and 60 second runs they show how the answer goes with the step.
+
+- If at 120 seconds the ordinary peak off Home Point is within 1% of the 60 second year's and M4 at the gauge within 0.1 cm, the step makes too little difference to act on. The 60 seconds stays, and the spread over the four runs is added to what is not known of the speeds.
+- If not, a year is run at 120 seconds, the smallest step inside the manual's range, and judged by 2. The manual's range is the published reason that 2 asks for. Whether the site's file is then rebuilt from it is put to the site's owner with both years' figures, because this rule has already misjudged once what a step trial shows.
+- Nothing is taken up from a run of 33 days, and nothing because it brings M4 nearer either record.
 
 ## The run of the tide in the forecast
 
