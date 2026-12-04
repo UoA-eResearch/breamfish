@@ -64,4 +64,4 @@ What the hourly index (on trial) can reach. It is worked out on the server for e
 
 - The tide counts at 20,375 cells, in full at 6,218 of them, through 6,043 points of the tide model. 11,632 rated cells are too far from any point of the model to have a tide factor.
 - Cold water can lower 27,501 cells in summer, 25,783 cells in autumn, 0 cells in winter, 23,601 cells in spring.
-- The server reads 39,240 rows (version 2e775466).
+- The server reads 39,240 rows (version 9f065517).

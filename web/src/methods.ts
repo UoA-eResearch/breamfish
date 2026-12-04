@@ -129,18 +129,18 @@ function hourlySection(factor: HourlyFactor, manifest: HabitatManifest): HTMLEle
   return section;
 }
 
-/** The habitat and conditions index: the season's index with the hour laid over it. On trial. */
+/** The catch forecast: the season's index with the hour laid over it. On trial. */
 function renderHourly(manifest: HabitatManifest, hours: HabitatHours | null): Node[] {
   const hourly = manifest.hourly;
   if (!hourly) return [];
   const weights = hourly.factors.map((f) => `${f.label.toLowerCase()} ${f.weight}`).join(", ");
   const { cells } = hourly;
   const out: Node[] = [
-    el("h2", "By the hour: the habitat and conditions index"),
+    el("h2", "By the hour: the catch forecast"),
     el("p", el("strong", hourly.summary)),
     el(
       "p",
-      "Choose “With the tide” under the snapper layer and the map follows the hour chosen in the panel. Tap the water and each of the season's factors and each of the hour's is shown as a bar.",
+      "Choose “Catch forecast” under the snapper layer and the map follows the hour chosen in the panel. Tap the water and each of the season's factors and each of the hour's is shown as a bar.",
     ),
     el(
       "p",
@@ -187,7 +187,7 @@ function render(manifest: HabitatManifest): Node[] {
     el("p", `It is for: ${species.applies_to.toLowerCase()} (`, el("em", species.scientific_name), ")."),
     el(
       "p",
-      "Nobody publishes where fish are caught in this bay at a scale that would let a catch forecast be built or tested. So this is built the other way round: from what studies of north-east New Zealand say about where snapper live, applied to the map of the seabed. Each number below is given with the study it leans on, and with what had to be decided without one.",
+      "Nobody publishes where fish are caught in this bay at a scale that would let a catch forecast be fitted or tested. So this is built the other way round: from what studies of north-east New Zealand say about where snapper live, applied to the map of the seabed. The catch forecast further down this page starts from it. Each number below is given with the study it leans on, and with what had to be decided without one.",
     ),
   );
 

@@ -279,7 +279,11 @@ def test_written_files_are_the_ones_the_manifest_names(scene, tmp_path):
     assert cited == set(manifest["references"])
     assert [factor["key"] for factor in manifest["hourly"]["factors"]] == ["tide", "temperature"]
     assert manifest["hourly"]["on_trial"] is True
-    assert "catch forecast" in manifest["hourly"]["summary"]
+    # Called what the owner asked for, and honest about what it rests on.
+    assert manifest["hourly"]["label"] == "Catch forecast"
+    summary = manifest["hourly"]["summary"]
+    assert summary.startswith("On trial.") and "no record of catches has tested" in summary
+    assert "does not give the chance of a catch as a figure" in summary
     report = (tmp_path / "report.md").read_text()
     assert "## Against the places snapper were recorded" in report
     assert "| Summer |" in report

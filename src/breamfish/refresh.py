@@ -127,7 +127,7 @@ def run(data_dir: Path, get, now=None) -> int:
             currents.publish_into(published_dir, constants, hours, now)
         except (OSError, ValueError, KeyError) as error:
             log(f"currents.json left as it was: {error}")
-    # The habitat index by the hour, on trial: the season's index with the tide and the
+    # The catch forecast, on trial: the season's habitat index with the tide and the
     # water temperature laid over it. It fetches nothing of its own. If any of it fails,
     # its files are left as they were and the map shows the season's index.
     try:

@@ -4,7 +4,7 @@
 // they hold at a cell, and paints them. It never recomputes the index, a
 // factor or a class boundary.
 //
-// The habitat and conditions index, which is on trial, is the same index with
+// The catch forecast, which is on trial, is the same index with
 // the hour's tide and the day's water temperature laid over it. The server
 // works it out (src/breamfish/habitat_hours.py) and publishes a file a day;
 // here an hour's values are copied over the season's grid, cell for cell.
@@ -25,7 +25,7 @@ export interface HabitatPoint {
   factors: { key: string; label: string; suitability: number | null }[];
   /** Which styles of fishing are taken to reach the cell. */
   reach: Record<Style, boolean>;
-  /** Set when this is the habitat and conditions index for an hour, not the season's. */
+  /** Set when this is the catch forecast for an hour, not the season's habitat index. */
   hourly?: {
     hour: string;
     /** The water temperature the day was rated on, in °C, or null when there was none fit to use. */

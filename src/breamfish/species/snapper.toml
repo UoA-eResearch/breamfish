@@ -25,10 +25,11 @@ applies_to = "Larger snapper, of about 27 cm and over"
 # below gives the length and never calls a fish legal.
 
 summary = """
-A habitat index, not a catch forecast. It ranks each 100 m square of the bay by how \
-well its depth, its bottom and its distance from reef suit snapper in each season, \
-going by published studies of north-east New Zealand. It says nothing about how many \
-snapper are in the bay, or whether they will bite."""
+A habitat index. It ranks each 100 m square of the bay by how well its depth, its \
+bottom and its distance from reef suit snapper in each season, going by published \
+studies of north-east New Zealand. It knows nothing of the day and says nothing about \
+how many snapper are in the bay. The catch forecast, which is on trial, starts from \
+it and adds the hour."""
 
 # How the factors are combined: a weighted geometric mean, so a cell is only as good as
 # its factors together and one poor factor cannot be averaged away. A factor with no
@@ -51,16 +52,24 @@ autumn = [3, 4, 5]
 winter = [6, 7, 8]
 spring = [9, 10, 11]
 
-# The season's index with the hour's tide and water temperature laid over it. Its two
-# factors are at the end of this file, marked hourly.
+# The catch forecast: the season's index with the hour's tide and water temperature laid
+# over it. Its two factors are at the end of this file, marked hourly.
+#
+# The name is the site owner's decision of 5 December 2026: the fish layer is to be
+# worded as a catch forecast or catch probability and not left as a comfort estimate
+# alone. It is called a forecast here and shown as five classes. A probability is a
+# figure for the chance of a catch, and nothing in this file can give one until there
+# are records of catches to fit it to.
 [hourly]
-label = "Habitat and conditions index"
+label = "Catch forecast"
 summary = """
-On trial. The season's habitat index with two things about the hour laid over it: how \
-much the tide is moving, and whether the water is cold. Both are rules of thumb from \
-fishing here: no study that could be read measures either, and no record of catches \
-has tested them. It ranks places for one hour of the forecast. It is not a catch \
-probability and not a catch forecast."""
+On trial. A forecast of where in the bay, and at which hours, snapper are more likely \
+to be caught: the season's habitat index with two things about the hour laid over it, \
+how much the tide is moving and whether the water is cold. Both are rules of thumb \
+from fishing here: no study that could be read measures either, and no record of \
+catches has tested the forecast yet. It ranks the bay in five classes for each hour. \
+It does not give the chance of a catch as a figure: that needs catch records to fit \
+it to, and there are none yet."""
 
 # --- Depth, by season -------------------------------------------------------------------
 
@@ -302,7 +311,7 @@ says = "Of snapper tracked at Leigh in 2001 and 2002, some stayed all year, some
 # --- By the hour: the tide and the water temperature ------------------------------------
 #
 # The three factors above make the season's index. The two below are worked out for each
-# hour of the forecast and laid over it, as the "habitat and conditions index". Both are
+# hour of the forecast and laid over it, as the catch forecast. Both are
 # on trial, and both rest on the site owner's judgement from fishing here, because
 # nothing that could be read measures either (the tide was read for on 3 December 2026,
 # the temperature on 5 December 2026).
@@ -417,7 +426,10 @@ limits = """
 Shallow water warms and cools faster than the open bay, and the bottom lags the \
 surface; one surface figure for the bay shows neither. In the Mahurangi Harbour the \
 surface ran 1 to 2 °C warmer than the open coast at Leigh in two summers; how the two \
-compare in the cold months was not read. The factor can only hold the \
+compare in the cold months was not read. At the shore at Leigh a usual August is \
+14.1 °C, a degree colder than the 15.2 °C taken here as fully cold, and the water does \
+not reach 17.3 °C until late November: fed a shore thermometer, the factor would hold \
+the shallows back for nearly all of spring every year. The factor can only hold the \
 shallows back while the water is cold: it is always 1 in winter, when the season's \
 depth curve is already the winter one, and a warm spell raises nothing. In the one \
 year looked at (this forecast figure from 1 December 2025 to 4 December 2026, asked \
@@ -478,10 +490,19 @@ ref = "usmar2010"
 says = "Mahurangi Harbour, sampled each season from December 2005 to September 2007. By dropped underwater video the oldest class of snapper (older than three years; no length is given where read) was more abundant over the warmer months, most in March 2007, and less so over winter, and both springs were much lower than both autumns (thesis pp. 72 and 153). Of 35 tagged snapper caught again, 80% were caught inside the harbour, some more than two years on, so not all leave (pp. 70 and 77). The harbour's surface reached 22 °C in summer and fell to about 14 °C in winter, and in two summers ran 1 to 2 °C warmer than the open coast at Leigh (p. 22). Temperature was so closely tied to season that it was dropped from the analysis of juvenile numbers (p. 23): nothing here tells cold water from the time of year, and no temperature is given at which fish leave. An estuary, not an open bay."
 
 [[factor.evidence]]
+ref = "shears2023"
+says = "About the water, not about snapper. Sea temperature at 9 am in under 2 m on the open coast at Leigh, every day from 1967 to January 2024, worked through here: monthly means run from 14.1 °C in August to 20.7 °C in February. The week's mean first fell under 17.3 °C on 28 May in the middle year (9 April to 16 June across the years) and first came back to it on 26 November (31 October to 23 December). August's mean was at or under 15.2 °C in 56 of 57 years. By this thermometer the water is under 17.3 °C on nine spring days in ten, on a third of the days of May and a fifth of those of December; by the forecast's figure for 2026 it was under it on seven spring days in ten and on no day of autumn or summer. In the two seasons of the egg surveys the week's mean reached 17.3 °C on 20 November 1974 and 19 November 1975."
+
+[[factor.evidence]]
 ref = "maggs2026"
 says = "Private boats in East Northland, the Hauraki Gulf and the Bay of Plenty, January 2024 to January 2025: of 16,165 snapper with a depth recorded, 87% were caught in 1 to 40 m, and the depth of capture \"did not vary much during the year\" (p. 21). On charter boats, fishing was deeper in the Hauraki Gulf in the summer months (p. 35). This is where people fished and caught, at every size, not a survey of where snapper were. The word temperature does not appear in the report."
 
 # --- References -------------------------------------------------------------------------
+
+[reference.shears2023]
+citation = "Shears, N.; Evans, J.; Atkins, J. (2023). Long-term sea surface temperature measurements from the Leigh Marine Laboratory, northern New Zealand. The University of Auckland. Dataset, version 2. CC BY 4.0."
+url = "https://doi.org/10.17608/k6.auckland.24773262.v2"
+read = "the infilled daily file, 1 January 1967 to 29 January 2024, and the dataset's description; the figures were worked out from the file on 5 December 2026"
 
 [reference.campbell2025]
 citation = "Campbell, J.L.; Taylor, R.B. (2025). Rapid prey switching of juvenile snapper (Chrysophrys auratus) in response to fluctuating visibility. New Zealand Journal of Marine and Freshwater Research 59(5): 1041-1051."

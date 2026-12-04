@@ -1,10 +1,11 @@
-"""The habitat and conditions index: the season's habitat index with the hour laid over it.
+"""The catch forecast: the season's habitat index with the hour laid over it.
 
 On trial. For each hour of the forecast, two more factors are laid over the season's
 index (habitat.py): how much the tide is moving at a cell, and whether the day's water
 is cold. Both are rules of thumb from fishing here; the species file says where each
-number comes from and what was not found. It ranks places for an hour. It is not a catch
-probability and not a catch forecast.
+number comes from and what was not found. It ranks the bay for an hour, in the season's
+classes. It gives no figure for the chance of a catch: nothing has been fitted to
+catches, because there are no catch records yet.
 
 What comes out is one file for each local day, habitat_<species>_<date>_<version>.json,
 and habitat_hours.json, which lists them and is written last. A day's file holds, for

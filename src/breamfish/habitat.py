@@ -9,13 +9,14 @@ from 0 to 1, by a curve or a table drawn from published studies and cited there.
 index is the weighted geometric mean of the factors, so a cell is only as good as its
 factors together, and every cell can show what each factor contributed.
 
-It is a habitat index: it ranks places. It is not a catch probability, and nothing
-here knows how many fish there are.
+It is a habitat index: it ranks places, and nothing here knows how many fish there
+are.
 
 A factor marked hourly (the tide, the water temperature) is not part of that index. It
 is worked out for each hour of the forecast (habitat_hours.py) and laid over the
-season's index as the "habitat and conditions index", which is on trial. hourly_index
-below is the whole of how.
+season's index as the catch forecast, which is on trial. hourly_index below is the
+whole of how. The forecast is a ranking in the season's classes too: a figure for the
+chance of a catch would need catch records to fit it to.
 
 Standard library only: this module runs on the server.
 """

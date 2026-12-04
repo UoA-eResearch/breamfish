@@ -87,11 +87,11 @@ const SEASONS: { id: Season; label: string }[] = [
 ];
 /** Where the method, the evidence and the checks are set out. */
 const METHODS = "/methods.html";
-/** The habitat layer shows the season's index, or the hour's with the tide laid over it (on trial). */
+/** The habitat layer shows the season's index, or the hour's catch forecast (on trial). */
 type HabitatBy = "season" | "hour";
 const HABITAT_BY: { id: HabitatBy; label: string }[] = [
   { id: "season", label: "Season" },
-  { id: "hour", label: "With the tide" },
+  { id: "hour", label: "Catch forecast" },
 ];
 /** An hour as the panel names it: "Sat 3 pm". */
 const whenOf = (hour: string): string => `${fmtWeekday(Date.parse(hour))} ${fmtHour(Date.parse(hour))}`;
@@ -183,7 +183,7 @@ function describeHabitat(point: HabitatPoint, habitat: Habitat, style: Style): H
   chip.style.background = `var(--habitat-${point.class})`;
   const hourly = point.hourly;
   if (hourly) {
-    head.append(chip, `${name} habitat and conditions, ${whenOf(hourly.hour)}: `, el("strong", point.label.toLowerCase()), " ", el("span", "on trial", "trial"));
+    head.append(chip, `${name} catch forecast, ${whenOf(hourly.hour)}: `, el("strong", point.label.toLowerCase()), " ", el("span", "on trial", "trial"));
   } else {
     head.append(chip, `${name} habitat, ${point.season}: `, el("strong", point.label.toLowerCase()));
   }
@@ -236,8 +236,8 @@ function describeHabitat(point: HabitatPoint, habitat: Habitat, style: Style): H
   link.href = hourly ? `${METHODS}#hourly` : METHODS;
   note.append(
     hourly
-      ? "The season's ranking of the bay with this hour's tide and the day's water temperature laid over it. Rules of thumb, not tested against catches; not a catch forecast. "
-      : "Ranked against the rest of the bay this season; not a catch forecast. ",
+      ? "Where snapper are more likely to be caught this hour: the season's ranking of the bay with the tide and the day's water temperature laid over it. Rules of thumb, not yet tested against catches. A ranking, not a chance of a catch. "
+      : "Ranked against the rest of the bay this season: where the seabed suits snapper, not what the day will do. ",
     link,
     ".",
   );
@@ -297,7 +297,7 @@ export class BayMap {
   private overlay = (stored("overlay") ?? "snapper") as OverlayChoice;
   /** The season the habitat layer shows: the present one until another is picked. */
   private season: Season = "summer";
-  /** Whether it shows the season's index, or the hour's with the tide laid over it (on trial). */
+  /** Whether it shows the season's index, or the hour's catch forecast (on trial). */
   private habitatBy: HabitatBy = stored("habitatBy") === "hour" ? "hour" : "season";
   /** The days the hourly index is published for. They can arrive before the habitat grids do. */
   private habitatHours: HabitatHours | null = null;
@@ -702,7 +702,7 @@ export class BayMap {
   }
 
   /**
-   * Show the habitat index: for the chosen season, or, "with the tide", for the hour the
+   * Show the habitat index: for the chosen season, or, as the catch forecast, for the hour the
    * panel shows, where the server has published one (on trial). If the hour's file is
    * missing or cannot be read, the season's index is what shows. For kayak and shore
    * fishing the water out of reach is greyed, and for shore fishing the shore itself is
@@ -893,7 +893,7 @@ export class BayMap {
   }
 
   /**
-   * The days the habitat and conditions index is published for, or null when there are
+   * The days the catch forecast is published for, or null when there are
    * none. Like the boats, it can arrive before or after the map is ready, and again each
    * time the page refreshes.
    */
@@ -1087,7 +1087,7 @@ export class BayMap {
           ? "Map layer"
           : this.overlay === "snapper"
             ? hourShown
-              ? `Snapper, with the tide: ${whenOf(hourShown)}`
+              ? `Snapper catch forecast: ${whenOf(hourShown)}`
               : `${chosen.label}: ${this.season}`
             : this.overlay === "boats"
               ? `Boats: ${(group?.label ?? "all passes").toLowerCase()}`
@@ -1129,14 +1129,14 @@ export class BayMap {
         if (hourShown) {
           note.replaceChildren(
             el("span", "on trial", "trial"),
-            ` The habitat and conditions index for ${whenOf(hourShown)}: the ${this.habitat.seasonShown} habitat index with the tide's movement and the day's water temperature laid over it. Slack water and cold water lower a square; nothing raises one. Rules of thumb from fishing here, not tested against catches. Not a catch forecast. `,
+            ` The catch forecast for ${whenOf(hourShown)}: where snapper are more likely to be caught, from the ${this.habitat.seasonShown} habitat index with the tide's movement and the day's water temperature laid over it. Slack water and cold water lower a square; nothing raises one. Rules of thumb from fishing here, not yet tested against catches: a ranking, not a chance of a catch. `,
             link,
             ".",
           );
         } else {
           note.replaceChildren(
-            offered && this.habitatBy === "hour" ? "The hour's index is not to hand, so this is the season's. " : "",
-            `How well the depth, the bottom and the reef nearby suit ${species.name.toLowerCase()} in ${this.season}, ranked within the bay. Not a catch forecast. `,
+            offered && this.habitatBy === "hour" ? "The hour's forecast is not to hand, so this is the season's habitat index. " : "",
+            `How well the depth, the bottom and the reef nearby suit ${species.name.toLowerCase()} in ${this.season}, ranked within the bay. It knows nothing of the day. `,
             link,
             ".",
           );

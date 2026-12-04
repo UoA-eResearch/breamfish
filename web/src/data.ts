@@ -325,7 +325,7 @@ export interface HabitatGrid {
   dtype: "uint8" | "uint16";
 }
 
-/** The "hourly" entry of /habitat/manifest.json: the habitat and conditions index. On trial. */
+/** The "hourly" entry of /habitat/manifest.json: the catch forecast. On trial. */
 export interface HabitatHourly {
   label: string;
   on_trial: boolean;
@@ -442,7 +442,7 @@ export interface HabitatManifest {
     cautions: string[];
   };
   limits: string[];
-  /** The habitat and conditions index, hour by hour. On trial; absent from a build without it. */
+  /** The catch forecast, hour by hour. On trial; absent from a build without it. */
   hourly?: HabitatHourly;
 }
 

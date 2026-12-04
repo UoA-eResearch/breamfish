@@ -68,7 +68,7 @@ LIMITS = [
     "part of the survey.",
     "It is for larger snapper, of about 27 cm and over. Small snapper use the harbour "
     "and its seagrass, and are not what this shows.",
-    "The season's map knows nothing of the day. The hourly one, which is on trial, adds "
+    "The season's map knows nothing of the day. The catch forecast, which is on trial, adds "
     "how much the tide is moving and whether the water is cold, each by a rule of thumb "
     "from fishing here. Wind, bait in the water and the time of day are in neither, and "
     "neither says what the fish are doing.",
@@ -83,6 +83,10 @@ LIMITS = [
 
 # What the hourly index cannot say, beside what each of its factors owns up to.
 HOURLY_LIMITS = [
+    "It ranks squares and hours; it does not give the chance of a catch. Nothing here "
+    "says how much likelier a catch is in one class than in the next, because no "
+    "record of catches has been used to fit or to test it. It does not know how many "
+    "snapper are in the bay.",
     "Both of its factors are rules of thumb from fishing here. Nothing that could be "
     "read measures snapper catch or feeding against the tide, or gives a temperature "
     "at which snapper leave shallow water, and no record of catches has tested either.",

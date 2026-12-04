@@ -2,7 +2,7 @@
 
 Stage 2 of the [roadmap](roadmap.md). The map colours the bay by how well each 100 m square suits snapper in each season, and the [methods page](../web/methods.html) on the site sets out what that rests on.
 
-It is a **habitat index, not a catch forecast**. It ranks places within the bay and does not know how many snapper there are. The season's index knows nothing of the day. A second one, the **habitat and conditions index**, lays the hour's tide and the day's water temperature over it: see [By the hour](#by-the-hour-the-habitat-and-conditions-index). That one is on trial, and it is not a catch probability or a catch forecast either. Wind is in neither yet.
+The season's map is a **habitat index**. It ranks places within the bay, does not know how many snapper there are, and knows nothing of the day. The **catch forecast** starts from it and lays the hour's tide and the day's water temperature over it: see [By the hour](#by-the-hour-the-catch-forecast). The forecast is on trial: it has not been tested against catches, and it is a ranking in five classes, not a figure for the chance of a catch. Wind is in neither yet.
 
 ## What it is built from
 
@@ -34,13 +34,17 @@ They are not cut across the year, and that is deliberate. A season's depth curve
 
 Water with the same index always shares a class. Where a curve is flat, a third of the bay can have one index; that block goes to the class its middle falls in (`habitat.fifths`), so a large block of average water is classed as the middle and a class can be much larger or smaller than a fifth, or empty.
 
-## By the hour: the habitat and conditions index
+## By the hour: the catch forecast
 
-Built 5 December 2026, on trial. The map's "With the tide" switch shows it for the hour chosen in the panel; "Season" shows the index above. It is the owner's decision that these two things go into the fish index, and the rules are theirs:
+Built 5 December 2026, on trial. The map's "Catch forecast" switch shows it for the hour chosen in the panel; "Season" shows the index above. It is the owner's decision that these things go into the fish index, and the rules are theirs:
 
 - 3 December 2026: tidal movement goes in. Slack is where the modelled current is under a quarter of its usual peak at that place.
 - 5 December 2026: water temperature goes in. "Snapper don't come into shallow water when the water is colder".
 - 3 December 2026: wind against tide will go in too. It is not built yet.
+
+**The name is the owner's too** (5 December 2026): "I would like wording to reflect catch forecast or catch probability. As difficult as this might be, I don't want this to only be a comfort estimation." It was first built as the "habitat and conditions index", worded as not a catch forecast; that wording is gone.
+
+What the word claims, and what it does not. It is a forecast in the plain sense: for each hour ahead it says where in the bay snapper are more likely to be caught, from the habitat, the tide and the water temperature. It is shown as the season's five classes. It is not yet a **probability**: a probability is a figure for the chance of a catch, and to give one the classes have to be set against records of catches, dated and placed, to see how much better "highest" fishes than "low". There are no such records yet. Getting them is the work that would turn the forecast's classes into chances: the catch log and the dated fishing reports of [the roadmap](roadmap.md)'s stage 4. Until then the site says beside the forecast that it is on trial and untested.
 
 Nothing that could be read measures snapper catch or feeding against the tide, and nothing gives a temperature at which larger snapper leave shallow water. What was read, and how much of each source, is in each factor's `basis` and evidence in [the species file](../src/breamfish/species/snapper.toml). Two studies bear on the temperature rule, one each way. In the Mahurangi Harbour the oldest snapper were fewer in winter and spring than in the warmer months, though most tagged fish stayed (Usmar 2010); temperature there moved so closely with the season that the study could not tell the two apart. Against the rule as far as it goes: 16,165 snapper caught from private boats in 2024, whose capture depth "did not vary much during the year" (Maggs and others 2026). So both factors rest on the owner's judgement, their confidence is low, and the species file says so in each `judgement`.
 
@@ -91,6 +95,22 @@ So in spring the rule mostly holds back 5 to 20 m, not the very shallowest water
 
 Fed a figure it has not had in summer (15.6 °C in December), the summer map loses its highest class along the whole inner bay: the summer curve gives 5 m its top score and the winter curve gives it 0.4.
 
+### The two temperatures against a shore thermometer
+
+One year of a forecast model's figure is a thin thing to place two temperatures by. So on 5 December 2026, with the owner's yes to the download, the Leigh Marine Laboratory's record was read: the sea temperature at 9 am in under 2 m of water on the open coast at Leigh, about 53 km south-east of the harbour entrance, every day from 1 January 1967 to 29 January 2024 (Shears, Evans and Atkins 2023; 20,848 days, 496 of them filled in by the authors). It is about the water, not about snapper, and it is not this bay. What it shows:
+
+| | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Mean, 1967 to 2023, °C | 19.9 | 20.7 | 20.5 | 19.4 | 17.6 | 15.8 | 14.5 | 14.1 | 14.4 | 15.3 | 16.7 | 18.3 |
+| Mean, 2014 to 2023, °C | 20.4 | 21.3 | 21.1 | 20.0 | 18.3 | 16.3 | 15.1 | 14.5 | 14.6 | 15.5 | 16.9 | 18.7 |
+
+- **17.3 °C comes late in spring at the shore.** The week's mean first reached it on 26 November in the middle year (31 October to 23 December across the years), and first fell under it on 28 May (9 April to 16 June). The water was under 17.3 °C on nine spring days in ten (every day of September, 99% of October, 71% of November), on 36% of the days of May and 19% of those of December. In the last ten years: 86% of spring days, 10% of May, 10% of December.
+- **15.2 °C is not the bottom of a shore winter.** A usual August at Leigh is 14.1 °C (13.2 to 15.4 across the years), and August's mean was at or under 15.2 °C in 56 of 57 years. The water was at or under 15.2 °C on half the days of spring and on seven winter days in ten.
+- **Crossland's 17.3 °C fits the record.** In the two seasons of the egg surveys the week's mean at Leigh reached 17.3 °C on 20 November 1974 and 19 November 1975.
+- **Autumn is mostly clear of it, but not always.** A year had 8 autumn days under 17.3 °C in the middle case, none in 8 years of 58, and 20 or more in 15.
+
+What follows. The forecast's figure was under 17.3 °C on seven spring days in ten in 2026 and was last under it on 4 November; the shore thermometer reaches it about three weeks later in a usual year. The two are different things (a model's open-bay surface against a thermometer at the shore at 9 am, and different years), so that is not a measured difference between them. But it says what the choice of temperature does: fed a shore or harbour temperature in place of the forecast's, the factor would hold the shallows back at full strength for half of spring and at some strength until late November, every year, and now and then in May and December. With the forecast's figure it stops in early November. Nothing was changed on the strength of this. Whether the two temperatures should move if a measured temperature is taken up is the owner's to decide, and it is one more reason to settle the source first ([data-sources.md](data-sources.md)).
+
 ### What the temperature is
 
 `sst_c`: the sea surface temperature of Open-Meteo's marine forecast, the same figure the panel shows. It is a model's figure for the surface of the open bay, in cells about 8 km across that sit 7 km or more east of Marsden Point. It is not the shallows, not the harbour and not the bottom, which is where the fish are. A day's figure is the mean over the local day of the hours' means across the three zones, to 0.1 °C: one figure for the whole map, because all three cells are open bay and over a year their monthly means were within 1 °C of each other.
@@ -111,7 +131,7 @@ Like the season's, the hourly index is worked out from stored values (200 steps)
 
 ### What could not be read
 
-Read for the temperature factor on 5 December 2026: the 2024 and 2022 plenary chapters on snapper, Paul 1976 and 1977, Crossland 1980, Maggs and others 2026 and Usmar's 2010 thesis by searching the full text and reading the pages found; parts of three papers from elsewhere for context. The tide was read for on 3 and 5 December 2026: on the second day the thesis, Campbell and Taylor 2025 and Parsons and others 2018, none of which relates feeding or catch to the tide. The thesis asks that its author's permission be had before material from it is published, so the species file summarises it and quotes nothing.
+Read for the temperature factor on 5 December 2026: the 2024 and 2022 plenary chapters on snapper, Paul 1976 and 1977, Crossland 1980, Maggs and others 2026 and Usmar's 2010 thesis by searching the full text and reading the pages found; the Leigh temperature record, worked through as a file; parts of three papers from elsewhere for context. The tide was read for on 3 and 5 December 2026: on the second day the thesis, Campbell and Taylor 2025 and Parsons and others 2018, none of which relates feeding or catch to the tide. The thesis asks that its author's permission be had before material from it is published, so the species file summarises it and quotes nothing.
 
 These were wanted and could not be read. Nothing from them is in the species file:
 
@@ -119,12 +139,13 @@ These were wanted and could not be read. Nothing from them is in the species fil
 - A 2024 paper in the same journal, doi 10.1080/00288330.2024.2366022, on juvenile snapper leaving a reef. Refused likewise. Known only from a search engine's summary, which is not reading.
 - Parsons and others (2014), the review already cited for other things, was not re-read for temperature: refused likewise.
 - Cook, Herbert and Jerrett (2021), Marine Ecology Progress Series 659: 199-217, on seasonal growth. The publisher's site asked for a wait.
-- Shears and Bowen (2017), Scientific Reports 7: 14527, and the Leigh temperature record behind it (a dataset on auckland.figshare.com: a download, which needs the owner's yes).
+- Shears and Bowen (2017), Scientific Reports 7: 14527: the publisher sent the request to a sign-in page. The Leigh temperature record behind it was read, once the owner said yes to the download (above).
 - Egli and Babcock (2004) beyond its abstract; Francis (1993, 1994); Scott and Pankhurst (1992).
 - Hartill and others (2003) beyond its abstract: the publisher's page answers with a bot check, which was not worked around. It is the one paper on snapper and the tide in an estuary.
-- Two theses in the University of Auckland's ResearchSpace (2292/52985 and 2292/53643), whose pages come back empty and whose files are downloads; one at Victoria University of Wellington, refused.
+- Two theses in the University of Auckland's ResearchSpace: Garg, "Environment-recruitment relationships and catch data based analysis of movement patterns in New Zealand snapper" (2292/52985), and Drummond (2020), "How does diet affect snapper movement?" (2292/53643). The owner said yes to the downloads, but both are restricted: their full text is for signed-in members of the University only. That was not worked round.
+- A thesis at Victoria University of Wellington on seasonality in west coast snapper. Refused.
 
-The two that could change the temperature factor most are Paul 1968 and the 2024 reef paper. A university library should have both, and Hartill 2003.
+The ones that could change the temperature factor most are Paul 1968, the 2024 reef paper and Garg's thesis, which is the only one found that analyses snapper movement from catch data. A member of the University can read all three, and Hartill 2003.
 
 ### What is built by hand and what the server makes
 
@@ -218,8 +239,9 @@ It keeps the raw answers under `data/habitat/raw/` (not committed) and needs the
 - The squares are 100 m, and bottom type away from charted rock is a 2010 habitat map drawn at a coarse scale. A reef that the chart and that map miss is missing here.
 - Two studies found that small structure on soft bottom matters more to snapper than whether it is sand or mud. No map of this bay shows that structure.
 
-Of the hourly index, as well:
+Of the catch forecast, as well:
 
+- It ranks squares and hours. It does not say how much likelier a catch is in one class than in the next: nothing has been fitted to catches.
 - Both of its factors are rules of thumb from fishing here. No study that could be read measures either. Of the two that bear on the temperature rule, one leans its way by season and one cuts against it. No record of catches has tested them.
 - It can only lower a square. An hour with the tide running and the water warm shows the season's map unchanged.
 - The tide counts at 20,375 of the 100 m squares, in full at 6,218: the harbour, its entrance and round the heads. Most of the open bay has too little tide to count, and 11,632 rated squares are further than 300 m from any wet point of the tide model.

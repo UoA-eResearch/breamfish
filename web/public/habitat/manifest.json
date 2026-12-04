@@ -7,7 +7,7 @@
   "name": "Snapper",
   "scientific_name": "Chrysophrys auratus",
   "applies_to": "Larger snapper, of about 27 cm and over",
-  "summary": "A habitat index, not a catch forecast. It ranks each 100 m square of the bay by how well its depth, its bottom and its distance from reef suit snapper in each season, going by published studies of north-east New Zealand. It says nothing about how many snapper are in the bay, or whether they will bite."
+  "summary": "A habitat index. It ranks each 100 m square of the bay by how well its depth, its bottom and its distance from reef suit snapper in each season, going by published studies of north-east New Zealand. It knows nothing of the day and says nothing about how many snapper are in the bay. The catch forecast, which is on trial, starts from it and adds the hour."
  },
  "grid": {
   "west_e": 1724100,
@@ -454,6 +454,11 @@
   }
  ],
  "references": {
+  "shears2023": {
+   "citation": "Shears, N.; Evans, J.; Atkins, J. (2023). Long-term sea surface temperature measurements from the Leigh Marine Laboratory, northern New Zealand. The University of Auckland. Dataset, version 2. CC BY 4.0.",
+   "url": "https://doi.org/10.17608/k6.auckland.24773262.v2",
+   "read": "the infilled daily file, 1 January 1967 to 29 January 2024, and the dataset's description; the figures were worked out from the file on 5 December 2026"
+  },
   "campbell2025": {
    "citation": "Campbell, J.L.; Taylor, R.B. (2025). Rapid prey switching of juvenile snapper (Chrysophrys auratus) in response to fluctuating visibility. New Zealand Journal of Marine and Freshwater Research 59(5): 1041-1051.",
    "url": "https://doi.org/10.1080/00288330.2024.2402088",
@@ -780,16 +785,16 @@
  "limits": [
   "It ranks places within the bay against each other. It does not say how many snapper are in the bay: in the November 2020 trawl survey, the stretch of coast from Bream Bay to Cape Rodney held fewer snapper for its area than any other part of the survey.",
   "It is for larger snapper, of about 27 cm and over. Small snapper use the harbour and its seagrass, and are not what this shows.",
-  "The season's map knows nothing of the day. The hourly one, which is on trial, adds how much the tide is moving and whether the water is cold, each by a rule of thumb from fishing here. Wind, bait in the water and the time of day are in neither, and neither says what the fish are doing.",
+  "The season's map knows nothing of the day. The catch forecast, which is on trial, adds how much the tide is moving and whether the water is cold, each by a rule of thumb from fishing here. Wind, bait in the water and the time of day are in neither, and neither says what the fish are doing.",
   "The squares are 100 m across, and bottom type away from charted rock comes from a habitat map drawn at a coarse scale in 2010. A reef the chart and that map do not show is not here either.",
   "The weights and several of the curve points are judgement, marked as such on this page. None of it has been fitted to catches, because no record of catches in this bay is public."
  ],
  "hourly": {
-  "label": "Habitat and conditions index",
+  "label": "Catch forecast",
   "on_trial": true,
-  "summary": "On trial. The season's habitat index with two things about the hour laid over it: how much the tide is moving, and whether the water is cold. Both are rules of thumb from fishing here: no study that could be read measures either, and no record of catches has tested them. It ranks places for one hour of the forecast. It is not a catch probability and not a catch forecast.",
+  "summary": "On trial. A forecast of where in the bay, and at which hours, snapper are more likely to be caught: the season's habitat index with two things about the hour laid over it, how much the tide is moving and whether the water is cold. Both are rules of thumb from fishing here: no study that could be read measures either, and no record of catches has tested the forecast yet. It ranks the bay in five classes for each hour. It does not give the chance of a catch as a figure: that needs catch records to fit it to, and there are none yet.",
   "how": "The season's index, times each hourly factor raised to its weight over the weight of the season's factors. With both hourly factors at 1 it is the season's index exactly, and it is shown in the season's own classes.",
-  "version": "2e775466",
+  "version": "9f065517",
   "tide_version": "e651b9dc",
   "published": "habitat_hours.json",
   "grids": {
@@ -894,7 +899,7 @@
     "towards": "winter",
     "confidence": "Low: the site owner's rule from fishing here. No temperature at which snapper leave or enter shallow water was found",
     "note": "The temperature is one figure for the whole map for each day: the mean of the forecast's sea surface temperature over that day at the three places the forecast is asked for. All three are in the open bay. It is a forecast model's figure for the sea surface (Open-Meteo marine), not a measurement, not the shallows, not the harbour and not the bottom.",
-    "limits": "Shallow water warms and cools faster than the open bay, and the bottom lags the surface; one surface figure for the bay shows neither. In the Mahurangi Harbour the surface ran 1 to 2 °C warmer than the open coast at Leigh in two summers; how the two compare in the cold months was not read. The factor can only hold the shallows back while the water is cold: it is always 1 in winter, when the season's depth curve is already the winter one, and a warm spell raises nothing. In the one year looked at (this forecast figure from 1 December 2025 to 4 December 2026, asked for by hand) the day's figure was under 17.3 °C on 64 days of spring, 1 September to 4 November, on 76 days of winter, when the factor does nothing, and on no day of summer or autumn. So as it stands the factor acts in spring only, and there it lowers water of 5 to 20 m most, where the spring depth curve stands furthest above the winter one. Private-boat catches in 2024 showed little change in the depth snapper were caught at through the year, which is against the rule as far as it goes. Nothing here has been tested against catches.",
+    "limits": "Shallow water warms and cools faster than the open bay, and the bottom lags the surface; one surface figure for the bay shows neither. In the Mahurangi Harbour the surface ran 1 to 2 °C warmer than the open coast at Leigh in two summers; how the two compare in the cold months was not read. At the shore at Leigh a usual August is 14.1 °C, a degree colder than the 15.2 °C taken here as fully cold, and the water does not reach 17.3 °C until late November: fed a shore thermometer, the factor would hold the shallows back for nearly all of spring every year. The factor can only hold the shallows back while the water is cold: it is always 1 in winter, when the season's depth curve is already the winter one, and a warm spell raises nothing. In the one year looked at (this forecast figure from 1 December 2025 to 4 December 2026, asked for by hand) the day's figure was under 17.3 °C on 64 days of spring, 1 September to 4 November, on 76 days of winter, when the factor does nothing, and on no day of summer or autumn. So as it stands the factor acts in spring only, and there it lowers water of 5 to 20 m most, where the spring depth curve stands furthest above the winter one. Private-boat catches in 2024 showed little change in the depth snapper were caught at through the year, which is against the rule as far as it goes. Nothing here has been tested against catches.",
     "cold": {
      "unit": "°C",
      "points": [
@@ -928,6 +933,10 @@
       "says": "Mahurangi Harbour, sampled each season from December 2005 to September 2007. By dropped underwater video the oldest class of snapper (older than three years; no length is given where read) was more abundant over the warmer months, most in March 2007, and less so over winter, and both springs were much lower than both autumns (thesis pp. 72 and 153). Of 35 tagged snapper caught again, 80% were caught inside the harbour, some more than two years on, so not all leave (pp. 70 and 77). The harbour's surface reached 22 °C in summer and fell to about 14 °C in winter, and in two summers ran 1 to 2 °C warmer than the open coast at Leigh (p. 22). Temperature was so closely tied to season that it was dropped from the analysis of juvenile numbers (p. 23): nothing here tells cold water from the time of year, and no temperature is given at which fish leave. An estuary, not an open bay."
      },
      {
+      "ref": "shears2023",
+      "says": "About the water, not about snapper. Sea temperature at 9 am in under 2 m on the open coast at Leigh, every day from 1967 to January 2024, worked through here: monthly means run from 14.1 °C in August to 20.7 °C in February. The week's mean first fell under 17.3 °C on 28 May in the middle year (9 April to 16 June across the years) and first came back to it on 26 November (31 October to 23 December). August's mean was at or under 15.2 °C in 56 of 57 years. By this thermometer the water is under 17.3 °C on nine spring days in ten, on a third of the days of May and a fifth of those of December; by the forecast's figure for 2026 it was under it on seven spring days in ten and on no day of autumn or summer. In the two seasons of the egg surveys the week's mean reached 17.3 °C on 20 November 1974 and 19 November 1975."
+     },
+     {
       "ref": "maggs2026",
       "says": "Private boats in East Northland, the Hauraki Gulf and the Bay of Plenty, January 2024 to January 2025: of 16,165 snapper with a depth recorded, 87% were caught in 1 to 40 m, and the depth of capture \"did not vary much during the year\" (p. 21). On charter boats, fishing was deeper in the Hauraki Gulf in the summer months (p. 35). This is where people fished and caught, at every size, not a survey of where snapper were. The word temperature does not appear in the report."
      }
@@ -935,6 +944,7 @@
    }
   ],
   "limits": [
+   "It ranks squares and hours; it does not give the chance of a catch. Nothing here says how much likelier a catch is in one class than in the next, because no record of catches has been used to fit or to test it. It does not know how many snapper are in the bay.",
    "Both of its factors are rules of thumb from fishing here. Nothing that could be read measures snapper catch or feeding against the tide, or gives a temperature at which snapper leave shallow water, and no record of catches has tested either.",
    "It can only lower a square from its season's class. An hour with the tide running and the water warm shows the season's map unchanged: that is the most it says.",
    "Most of the open bay has too little tide for the tide to count, so there the map changes with the hour only in the harbour, at its entrance and round the heads.",
