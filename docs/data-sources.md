@@ -69,6 +69,22 @@ Things to know about these:
 - **The site depends on neither.** The counts are committed files; the cluster and the model are needed only to make them again.
 - **Pixels are 10 m.** A boat is seen mostly by its wake. Planet's daily 3 m pictures would be much better; a key arrived on 3 December 2026 and one day has been ordered. The plan allows PlanetScope only, 3,000 km² of downloads a month, each picture about 30 days after it is taken ([boats.md](boats.md); `scripts/planet_search.py` asks what is there, `scripts/planet_order.py` orders and fetches). The owner read the plan's terms on 3 December 2026: things made from the pictures (map tiles, counts) may be published in an application like this one, the files as ordered may not be handed on unaltered, and nothing may be used commercially. So the ordered files are never committed; what is made from them may be. The University of Auckland's GeoData Hub (`geodatahub.library.auckland.ac.nz`) lists Northland Regional Council aerial imagery and a Sentinel mosaic, behind University logins; its terms for a public site are unchecked.
 
+## On trial: boats in 3 m pictures
+
+Shown on the map as its own layer, "Boats in 3 m pictures (on trial)", only while the server is given the address of a count. How it is made, its limits and what has been checked: [boats.md](boats.md), "The monthly job".
+
+| Source | Used for | Access | Licence and attribution |
+|---|---|---|---|
+| [PlanetScope](https://www.planet.com) surface reflectance, 3 m, eight bands: a few clear passes a month over 174.42° to 174.64° east, 36.00° to 35.80° south | Counting boats at rest and under way, by 1 km square and stage of the tide | Ordered, fetched and counted on the vhpc cluster by `scripts/planet_monthly.py` (needs `PL_API_KEY` there). The pictures stay in the cluster's private storage. The cluster publishes the count, and the server fetches it from the address in `BREAMFISH_PLANET_BOATS_URL` a few times a day | Planet Education and Research Program, non-commercial. Credit on the map while the layer is on: "Boat counts made from imagery © 2025–2026 Planet Labs", with the years of the pictures. Cited on the methods page and in About: "Planet Team (20xx). Planet Application Program Interface: In Space for Life on Earth. San Francisco, CA. https://api.planet.com." |
+| [LINZ tide predictions](https://www.linz.govt.nz/products-services/tides-and-tidal-streams/tide-predictions) for Marsden Point | The stage of the tide at each pass | The same yearly files the forecast uses, fetched by the job | CC BY 4.0, Land Information New Zealand |
+
+Things to know about it:
+
+- **Optional, and the site never depends on it.** With no address the source does not exist. With one, it is listed in `status.json` as `"optional": true`; when the count is missing or wrong the last good one stays, and when the job has plainly stopped the layer goes.
+- **No picture and no boat's position leaves the cluster.** The count holds passes and the Sentinel-2 layer's 1 km squares. The job refuses to write anything else, and the server keeps only what it checks.
+- **Orders use the owner's quota.** The job may place them by itself only on the cluster's schedule and under 2,400 km² a month (the owner's decision, 3 December 2026). Anywhere else an order needs asking first, with its cost.
+- **It is where boats were, not where fish are**, and it is never called fishing spots.
+
 ## On trial: the satellite picture
 
 Shown on the map as its own layer, off until asked for, labelled as on trial. How it is made and what it cannot tell you: [imagery.md](imagery.md).

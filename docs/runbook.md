@@ -76,6 +76,17 @@ A 1 km wind forecast is run once a day on a separate cluster and published to a 
 - A run made more than 36 hours ago is not published, however recently it was fetched: that means the cluster has stopped.
 - The cluster's own state: `curl -s <the address, with wind/status.json in place of wind/latest.json>`. Its configuration and runbook are not in this repo.
 
+## Boats in 3 m pictures (on trial)
+
+A job on the same cluster counts boats in a few days of PlanetScope pictures each month and publishes the count to a public object-store address ([boats.md](boats.md), "The monthly job"). The pipeline fetches it only when `/etc/breamfish/env` holds `BREAMFISH_PLANET_BOATS_URL`. Remove that line and the pipeline stops looking.
+
+- It is published as `/data/boats_planet.json`, and listed in `status.json` as `cluster_boats` with `"optional": true`. Its being down never marks the site as stale.
+- The map offers "Boats in 3 m pictures (on trial)" only while `status.json` lists the source and the file is there, with Planet's credit beside it.
+- The address is asked for at most every six hours. A count that fails its checks is not used: the last good one, kept in the cache, is published again and the source is marked stale.
+- The job writes its file on every monthly run. A count made more than 75 days ago is not published, and the map stops showing the one it has: that means the job has stopped.
+- The job's own report of its last run is beside the count: the same address with `planet/report.md` in place of `planet/boats.json`.
+- The pipeline places no order and holds no Planet key. Orders, the key, the limits and the `STOP` file are the cluster's: see its runbook, "The monthly PlanetScope boat count".
+
 ## The aerial photo (on trial)
 
 The aerial photo is one archive of map tiles, about 135 MB, too large to commit. It is built once ([imagery.md](imagery.md#the-aerial-photo)), published to the cluster's public object store, and fetched from there by the web server. The server needs three things, all in the Puppet control repo. The timer and the nginx location are applied (4 December 2026). **The address is not set yet**: it waits for this code to be released, so that the server has the command. The archive itself is built and published (`aerial_62e738b015d8.pmtiles`, 4 December 2026).
