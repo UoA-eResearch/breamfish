@@ -914,13 +914,26 @@ Checked, on 4 December 2026:
   page.
 - **The cluster's Python.** The tests pass under Python 3.12 with the packages the
   cluster's environment has.
+- **On the cluster, started by hand**, on 4 December 2026, once the cluster's side
+  was applied and the eight orders held had been copied in (100 files, each with the
+  same SHA-256 at both ends). A dry run on a compute node took 19 minutes 37 seconds
+  and at most 9.9 GB of memory, of the 24 GB it is given. From there it searched
+  October 2026 (127 pictures, no usable pass, as above), read December as holding
+  3,458 km² and ordered nothing. Its count is the table above, figure for figure: the
+  file it published differs from the one made on the laptop only in the time it was
+  made, and it passed the site's reader.
+- **The schedule.** The first scheduled run, a dry run, started by itself on
+  5 December 2026 at 03:30 and took 1 minute 14 seconds, the days being counted
+  already. It searched October 2026 again, read December as over the limit and
+  ordered nothing. The file it published is the hand-started run's but for the time
+  it was made, and it passed the site's reader.
 
 Not checked:
 
 - **The job has placed no order.** Its ordering, waiting and downloading have run
   against stand-ins only. The first real order will be the first test of them.
-- **It has not run on the cluster.** The wrapper, the schedule and the private
-  directory are written and not applied.
+- **How long an order takes to fetch on the cluster.** Downloads from far away are
+  slow there: the cluster's runbook says why. The first real order will show it.
 - **The wind rule.** No pass held has a reading from the log, so every pass so far is
   judged by the sun alone.
 - **Our estimate of an order's cost against Planet's own figure.**
@@ -943,11 +956,14 @@ box. Neither has been tried, and either is the owner's choice.
 
 ### On the cluster
 
-The cluster's side is in the cluster's own repository, on a branch, and not applied:
-the wrapper `planet-monthly.sh`, the schedule (the 5th at 03:30), the private
-directory, and the key written to `/home/breamfish/.config/vhpc/planet.env` (mode
-0600) from a vault file the owner makes. The scheduled job is a dry run until the
-owner sets `vhpc_planet_orders: true`. Its runbook says how to turn ordering on, how
-to stop it (`touch /project/breamfish/planet/STOP`) and how to copy in the eight
-orders already held, so that the first count has the six days above and the land
-file can be made. The server's side is in [runbook.md](runbook.md).
+The cluster's side is in the cluster's own repository, and the owner applied it on
+4 December 2026: the wrapper `planet-monthly.sh`, the schedule (the 5th at 03:30), the
+private directory, and the key written to `/home/breamfish/.config/vhpc/planet.env`
+(mode 0600) from a vault file the owner made. The eight orders already held were
+copied into the private directory that day, so the count has the six days above and
+its land file. The scheduled job is a dry run unless `vhpc_planet_orders` is true in
+that repository. It was set to true on 5 December 2026, after the first scheduled
+run, a dry run, had ordered nothing and given the same count. The first run that may
+order is 5 January 2027. Its runbook says how to turn ordering off again and how to
+stop it at once (`touch /project/breamfish/planet/STOP`). The server was given the count's address
+the same day. Its side is in [runbook.md](runbook.md).
