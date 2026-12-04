@@ -1,8 +1,11 @@
 """Write the SCHISM input files for the tide run: grid, boundary tides, friction, partition.
 
     uv run --with gmsh python scripts/currents/setup.py RANKS [DAYS] [MANNING] [ten]
+        [level=M] [dt=S]
 
-With `ten`, the boundary has the ten waves of the first runs and no more.
+With `ten`, the boundary has the ten waves of the first runs and no more. `level=M` stands
+the sea M metres above mean sea level over the same seabed (below it, if negative), and
+`dt=S` steps the model S seconds at a time: the trial runs of docs/currents.md.
 
 Writes data/currents/run/, to be copied to the cluster. Depths are below mean sea level:
 the depth grid is below chart datum, and MSL is 1.63 m above it.
@@ -116,12 +119,13 @@ def report(tide: dict[str, list]) -> None:
         )
 
 
-def main(ranks: int, days: float, manning: float, ten: bool = False) -> None:
-
+def main(
+    ranks: int, days: float, manning: float, ten: bool = False, level: float = 0.0, dt: int = DT
+) -> None:
     from rasterio.warp import transform
 
     mesh = np.load(OUT / "mesh.npz")
-    xy, tri, depth = mesh["xy"], mesh["tri"], mesh["depth_cd"] + CHART_MSL
+    xy, tri, depth = mesh["xy"], mesh["tri"], mesh["depth_cd"] + CHART_MSL + level
     lon, lat = (np.array(v) for v in transform("EPSG:2193", "EPSG:4326", xy[:, 0], xy[:, 1]))
     RUN.mkdir(parents=True, exist_ok=True)
 
@@ -200,19 +204,22 @@ def main(ranks: int, days: float, manning: float, ten: bool = False) -> None:
             f.write(f"{name}\n")
             f.writelines(f"{a:.6f} {g:.4f}\n" for a, g in constants)
 
-    (RUN / "param.nml").write_text(param(days))
-    print(f"depth {depth.min():.1f} to {depth.max():.1f} m below MSL, {ranks} ranks, {days} days")
+    (RUN / "param.nml").write_text(param(days, dt))
+    print(
+        f"depth {depth.min():.1f} to {depth.max():.1f} m below the sea's mean level, "
+        f"{ranks} ranks, {days} days, {dt} s steps"
+    )
     report(tide)
 
 
-def param(days: float) -> str:
+def param(days: float, dt: int = DT) -> str:
     """param.nml: what differs from the model's defaults, for a depth-averaged tide."""
     return f"""&CORE
   ipre = 0
   ibc = 1 ! no density differences
   ibtp = 0
   rnday = {days}
-  dt = {DT}.
+  dt = {dt}.
   msc2 = 24
   mdc2 = 30
   ntracer_gen = 2
@@ -220,8 +227,8 @@ def param(days: float) -> str:
   sed_class = 5
   eco_class = 27
   nbins_veg_vert = 2
-  nspool = {3600 // DT} ! hourly
-  ihfskip = {86400 // DT * 30} ! thirty days to a file
+  nspool = {3600 // dt} ! hourly
+  ihfskip = {86400 // dt * 30} ! thirty days to a file
 /
 &OPT
   start_year = {START.year}
@@ -252,8 +259,13 @@ def param(days: float) -> str:
 
 if __name__ == "__main__":
     args = sys.argv[1:]
+    trial = dict(arg.split("=") for arg in args if "=" in arg)
+    args = [arg for arg in args if "=" not in arg]
     ten = args[-1:] == ["ten"]
     args = args[: len(args) - ten]
     defaults = ["62", "10", "0.025"]
     ranks, days, manning = args + defaults[len(args) :]
-    main(int(ranks), float(days), float(manning), ten)
+    level, dt = float(trial.pop("level", 0.0)), int(trial.pop("dt", DT))
+    if trial:
+        raise SystemExit(f"not a trial this knows: {sorted(trial)}")
+    main(int(ranks), float(days), float(manning), ten, level, dt)

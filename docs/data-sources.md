@@ -49,12 +49,18 @@ Predicted by our own tide model; see [currents.md](currents.md).
 | [EOT20](https://doi.org/10.17882/79489) global ocean tide model | The tide along the model's open edge | SEANOE, no registration; one 2.3 GB archive, of which the ocean half (1.2 GB) was fetched once and only the corner round the bay kept | CC BY 4.0 (a badge on its page; the files' own licence field says "None"). Hart-Davis and others 2021 |
 | [SCHISM](https://github.com/schism-dev/schism) 5.13 | The model | Built on the cluster, without ParMETIS (its licence is restrictive) | Apache 2.0 |
 | Marsden Point sea level, hourly, [1984](https://doi.org/10.1594/PANGAEA.439371) and [1985](https://doi.org/10.1594/PANGAEA.439372) | Checking the model's levels | PANGAEA, two text files | CC BY 3.0, University of Hawaii Sea Level Center |
+| A current meter on MacDonald Bank, 28 hours of 1 and 2 June 2016: the supporting file of [Parsons and others 2018](https://doi.org/10.1371/journal.pone.0186889) | Checking the model's current at one place | [One text file](https://doi.org/10.1371/journal.pone.0186889.s001) from the journal; kept under `data/currents/`, not committed | CC BY 4.0. Parsons, MacDonald, Buckthought and Middleton (2018), PLoS ONE 13(1): e0186889 |
 
 Read 29 November 2026:
 
 - **No table of Marsden Point's tidal constituents is published** by LINZ, NIWA or the regional council that could be found. They were fitted to the 1984 to 1985 record above and, to check it, to LINZ's predictions for 2026. The two agree (M2 0.89 m and 221°, against 0.93 m and 217°). The record's times are UTC: the fit would be hours out otherwise.
 - **Currents, as other people's models and measurements give them.** Northport's consent application (LU2200107, "Existing environment", on wdc.govt.nz): 1.1 to 1.3 m/s depth-averaged at springs at Marsden Point and up to 1.5 m/s off Home Point. MetOcean Solutions (February 2021) gives neaps at about half of springs near the port, and an ebb stronger than the flood. The 1.1 to 1.3 is repeated from one study of the 1980s. Vessel-mounted current measurements exist (MetOcean 2017, Crude Shipping Project) but not as public data.
 - **Not used:** FES2022 and TPXO, which need registration; the council's gauge, with no open licence found.
+
+Read 5 December 2026:
+
+- **One measured current is published as data, and it is not at the entrance.** Parsons and others (2018), a study of young snapper sheltering in artificial seagrass, kept a current meter on MacDonald Bank, inside the harbour, 3 km north-north-west of Marsden Point. The paper was read in full. Its supporting file opens with the meter's depth, speed and direction every ten minutes for 28 hours. The file does not say how its "year days" are counted, at what height the speed was taken, or whether its bearings are true or by compass; [currents.md](currents.md) says how each was dealt with. The same file has speeds from March 2016 beside the fish counts, without times, which were not used.
+- **LINZ's tide table for Marsden Point, 2026**, already fetched for the forecast, is also a check on the model: its high and low waters are set against the model's in [currents.md](currents.md). The file says its constituents have a reference date of 1 January 2016. Which years of record they were fitted to is not said there, and LINZ's page on the standard ports refused the fetch (403).
 
 ## On trial: boats seen from space
 
@@ -196,7 +202,7 @@ As fetched on 28 November 2026, each sheet is 12,000 by 18,000 cells of 2 m (24 
 | Copernicus Marine | Global physics forecast, 1/12° | `copernicusmarine` Python toolbox, free account | read. |
 | Moana ocean hindcast | 5 km New Zealand hindcast, about 28 years | THREDDS at `thredds.moanaproject.org` | failed (timed out). Non-commercial licence. |
 
-Nobody publishes tidal currents for the harbour entrance. That gap is what the cluster stage is for.
+Nobody publishes tidal currents for the harbour entrance. That gap is what the cluster stage is for. One day's measurements on a bank inside the harbour are published (above, "On trial: tidal currents").
 
 **A better water temperature for the catch forecast** (written 5 December 2026; none of these was added, and none was probed again for this). The forecast reads Open-Meteo's forecast figure, described under "In use". The rule it serves is about shallow water going cold, and the fish are on the bottom, so the figure is wrong in kind twice over: it is the surface, and it is the open bay. Of the three sources above:
 
