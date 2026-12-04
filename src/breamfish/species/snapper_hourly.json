@@ -1,0 +1,83 @@
+{
+ "schema": 1,
+ "version": "2e775466",
+ "species": "snapper",
+ "tide_version": "e651b9dc",
+ "grid": {
+  "ncols": 386,
+  "nrows": 384
+ },
+ "steps": 200,
+ "season_weights": [
+  2.0,
+  3.0
+ ],
+ "layout": "gzip of the columns one after another, each little-endian, in this order",
+ "columns": [
+  [
+   "cell",
+   "uint32",
+   39240
+  ],
+  [
+   "season_weight",
+   "uint8",
+   39240
+  ],
+  [
+   "tide_point",
+   "uint16",
+   39240
+  ],
+  [
+   "tide_weight",
+   "uint8",
+   39240
+  ],
+  [
+   "index_summer",
+   "uint8",
+   39240
+  ],
+  [
+   "index_autumn",
+   "uint8",
+   39240
+  ],
+  [
+   "index_winter",
+   "uint8",
+   39240
+  ],
+  [
+   "index_spring",
+   "uint8",
+   39240
+  ],
+  [
+   "mixed_summer",
+   "uint8",
+   39240
+  ],
+  [
+   "mixed_autumn",
+   "uint8",
+   39240
+  ],
+  [
+   "mixed_winter",
+   "uint8",
+   39240
+  ],
+  [
+   "mixed_spring",
+   "uint8",
+   39240
+  ],
+  [
+   "points",
+   "uint16",
+   6043
+  ]
+ ]
+}

@@ -2,7 +2,7 @@ import "./style.css";
 import { drawCharts, type ChartSet } from "./charts";
 import { Currents } from "./currents";
 import { comfortClass, comfortSentence, compass, STYLES } from "./comfort";
-import { loadJson, type Conditions, type PlanetBoats, type SeabedManifest, type Status, type Style, type TidePlace, type VectorField, type Zone } from "./data";
+import { loadJson, type Conditions, type HabitatHours, type PlanetBoats, type SeabedManifest, type Status, type Style, type TidePlace, type VectorField, type Zone } from "./data";
 import { BayMap } from "./map";
 import { PLANET_BOATS_SOURCE, PLANET_BOATS_URL, usable } from "./planetboats";
 import { store, stored } from "./storage";
@@ -467,6 +467,8 @@ async function refresh(): Promise<void> {
     bayMap.setPlanetBoats(usable(boats) ? boats : null);
     // Predicted tidal currents. The days themselves are fetched only if they are shown.
     bayMap.setCurrents(await Currents.load().catch(() => null));
+    // The habitat index by the hour, on trial. Without it the map shows the season's index.
+    bayMap.setHabitatHours(await loadJson<HabitatHours>("/data/habitat_hours.json").catch(() => null));
     const times = conditions.hours.map((h) => Date.parse(h));
     const now = Date.now();
     let nowIndex = 0;

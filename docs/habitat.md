@@ -2,7 +2,7 @@
 
 Stage 2 of the [roadmap](roadmap.md). The map colours the bay by how well each 100 m square suits snapper in each season, and the [methods page](../web/methods.html) on the site sets out what that rests on.
 
-It is a **habitat index, not a catch forecast**. It ranks places within the bay. It does not know how many snapper there are, and nothing in it responds to the day's tide, wind or water temperature. That is stage 3.
+It is a **habitat index, not a catch forecast**. It ranks places within the bay and does not know how many snapper there are. The season's index knows nothing of the day. A second one, the **habitat and conditions index**, lays the hour's tide and the day's water temperature over it: see [By the hour](#by-the-hour-the-habitat-and-conditions-index). That one is on trial, and it is not a catch probability or a catch forecast either. Wind is in neither yet.
 
 ## What it is built from
 
@@ -34,6 +34,121 @@ They are not cut across the year, and that is deliberate. A season's depth curve
 
 Water with the same index always shares a class. Where a curve is flat, a third of the bay can have one index; that block goes to the class its middle falls in (`habitat.fifths`), so a large block of average water is classed as the middle and a class can be much larger or smaller than a fifth, or empty.
 
+## By the hour: the habitat and conditions index
+
+Built 5 December 2026, on trial. The map's "With the tide" switch shows it for the hour chosen in the panel; "Season" shows the index above. It is the owner's decision that these two things go into the fish index, and the rules are theirs:
+
+- 3 December 2026: tidal movement goes in. Slack is where the modelled current is under a quarter of its usual peak at that place.
+- 5 December 2026: water temperature goes in. "Snapper don't come into shallow water when the water is colder".
+- 3 December 2026: wind against tide will go in too. It is not built yet.
+
+Nothing that could be read measures snapper catch or feeding against the tide, and nothing gives a temperature at which larger snapper leave shallow water. What was read, and how much of each source, is in each factor's `basis` and evidence in [the species file](../src/breamfish/species/snapper.toml). Two studies bear on the temperature rule, one each way. In the Mahurangi Harbour the oldest snapper were fewer in winter and spring than in the warmer months, though most tagged fish stayed (Usmar 2010); temperature there moved so closely with the season that the study could not tell the two apart. Against the rule as far as it goes: 16,165 snapper caught from private boats in 2024, whose capture depth "did not vary much during the year" (Maggs and others 2026). So both factors rest on the owner's judgement, their confidence is low, and the species file says so in each `judgement`.
+
+### The two hourly factors
+
+They are in the species file with the others, marked `hourly = true`, each with a `basis` and a `judgement`.
+
+| Factor | Reads | Value | Where it counts |
+|---|---|---|---|
+| Tidal movement (`tide`) | the hour's current at the square's nearest wet point of the tide model, as a share of that point's usual peak | 0.3 at no current, 0.5 at a quarter of the usual peak, 1 from half of it | in full where the usual peak is 0.2 m/s or more, not at all below 0.1 m/s, a straight line between; nowhere further than 300 m from a wet point of the model |
+| Water temperature (`temperature`) | the day's sea surface temperature from the forecast, one figure for the whole map | see below | wherever the season's depth curve scores a square higher than the winter curve does |
+
+The quarter is the owner's rule and the half is the share at which the panel calls the tide running (`config.TIDE_RUN`). The 0.1 and 0.2 m/s are from the approved plan. The values 0.3 and 0.5, the straight line and the 300 m were chosen here and are marked so in the file.
+
+The hour's current is the average over the moments `tiderun.py` uses, so the hour that holds the turn of the tide comes out slack here as it does in the panel.
+
+### Temperature without counting the season twice
+
+The season's depth curves already hold the seasonal move: the winter curve scores shallow water lower than the summer one. A temperature curve of its own laid on top would count that move twice, once by the calendar and once by the thermometer.
+
+So the temperature factor adds no depth figure. It asks how cold the water is, from 0 (17.3 °C or warmer) to 1 (15.2 °C or colder), and moves a square's depth score that far from its own season's curve towards the winter curve:
+
+```
+depth score used = (1 - cold) x season's score + cold x winter's score     where winter's is the lower
+```
+
+The factor stored for a square is that mixed score over the season's own, and its weight is the depth factor's, so the hourly index comes out as the season's index would with the mixed depth score in it, to within one of the 200 stored steps. What follows from that:
+
+- in winter the factor is always 1: the season's curve is the winter curve already;
+- it never raises a square, and never lowers one below what the winter curve gives it;
+- deep water, where the winter curve is the higher of the two, is left alone;
+- a warm spell in winter does nothing. The factor only holds the shallows back when a season runs cold.
+
+The two temperatures are borrowed, and marked so. 17.3 °C is the mean sea temperature at the peak of spawning in the Hauraki Gulf egg surveys of 1974 to 1976 (Crossland 1980), by when the fish are on the inshore grounds. 15.2 °C is the forecast figure's own mean for August 2026, its coldest month in the one year looked at. Neither is a measured threshold for snapper leaving shallow water: none was found.
+
+### What it would have done over a year
+
+Checked on 5 December 2026 by feeding past days' temperatures in by hand: the forecast's own figure for 1 December 2025 to 4 December 2026, each day rated in its own season with that day's real tide.
+
+- **It would have acted in spring only.** The day's figure was under 17.3 °C on 64 days of spring (1 September to 4 November) and on 76 days of winter, when the factor does nothing. No day of summer or autumn was that cold: the coldest summer day was 18.8 °C and the coldest autumn day 17.6 °C.
+- **The coldest spring day**, 2 September 2026 at 15.6 °C (cold counts 0.81): 23,365 squares were lowered, 12,639 of them by a class or more. Most of those are in 10 to 20 m (8,441 of the 10,701 squares at that depth). Water of 5 to 10 m fell furthest in the index (0.05 on average); water under 5 m fell least (0.02), because the spring curve already scores it low; nothing deeper than 40 m moved.
+- **A mild spring day**, 20 October 2026 at 16.7 °C (0.29): 22,454 squares lowered a little, 4,583 by a class or more.
+- **A warm day**, 14 February 2026 at 22.2 °C: nothing changed. The map was the summer's with the tide laid over it.
+- **A winter day**, 21 August 2026 at 14.8 °C: nothing changed, as built.
+- **The tide** on those days: at the slackest hour 7,700 to 12,900 of the 20,375 tidal squares were a class or more below the season's; at the fastest hour 190 to 2,700 were.
+
+So in spring the rule mostly holds back 5 to 20 m, not the very shallowest water, because that is where the spring depth curve stands furthest above the winter one. Whether that is what the rule means is the owner's to say.
+
+Fed a figure it has not had in summer (15.6 °C in December), the summer map loses its highest class along the whole inner bay: the summer curve gives 5 m its top score and the winter curve gives it 0.4.
+
+### What the temperature is
+
+`sst_c`: the sea surface temperature of Open-Meteo's marine forecast, the same figure the panel shows. It is a model's figure for the surface of the open bay, in cells about 8 km across that sit 7 km or more east of Marsden Point. It is not the shallows, not the harbour and not the bottom, which is where the fish are. A day's figure is the mean over the local day of the hours' means across the three zones, to 0.1 °C: one figure for the whole map, because all three cells are open bay and over a year their monthly means were within 1 °C of each other.
+
+If the forecast holds the figure for fewer than half the day's hours, or the figure is outside 8 to 28 °C (`config.HABITAT_HOURS`; over a year it ran from 14.6 to 22.7), the factor is left at 1, the day's file says which, and a tap says so. What would do better is set out in [data-sources.md](data-sources.md).
+
+### How the hour is combined with the season
+
+```
+hourly index = season's index x (each hourly factor ^ (its weight / the weight of the season's factors at the square))
+```
+
+That is the season's weighted geometric mean with the hourly factors' logarithms added to its sum, and the divisor left as the season's. With every hourly factor at 1 it is the season's index exactly. It is shown in the season's own five classes, cut once per season with the hourly factors at 1, so an hour can only move a square down from its season's class.
+
+The divisor is the season's weights alone on purpose. Divided by all the weights, a factor sitting at 1 would pull every square towards 1, most where the season's index is lowest, and the map would brighten at every running tide.
+
+Like the season's, the hourly index is worked out from stored values (200 steps), so the bars a tap shows are the numbers it was made from.
+
+### What could not be read
+
+Read for the temperature factor on 5 December 2026: the 2024 and 2022 plenary chapters on snapper, Paul 1976 and 1977, Crossland 1980, Maggs and others 2026 and Usmar's 2010 thesis by searching the full text and reading the pages found; parts of three papers from elsewhere for context. The tide was read for on 3 and 5 December 2026: on the second day the thesis, Campbell and Taylor 2025 and Parsons and others 2018, none of which relates feeding or catch to the tide. The thesis asks that its author's permission be had before material from it is published, so the species file summarises it and quotes nothing.
+
+These were wanted and could not be read. Nothing from them is in the species file:
+
+- Paul (1968), Some seasonal water temperature patterns in the Hauraki Gulf, New Zealand Journal of Marine and Freshwater Research 2: 535-558. The temperature record behind Paul 1976. The publisher refused the request.
+- A 2024 paper in the same journal, doi 10.1080/00288330.2024.2366022, on juvenile snapper leaving a reef. Refused likewise. Known only from a search engine's summary, which is not reading.
+- Parsons and others (2014), the review already cited for other things, was not re-read for temperature: refused likewise.
+- Cook, Herbert and Jerrett (2021), Marine Ecology Progress Series 659: 199-217, on seasonal growth. The publisher's site asked for a wait.
+- Shears and Bowen (2017), Scientific Reports 7: 14527, and the Leigh temperature record behind it (a dataset on auckland.figshare.com: a download, which needs the owner's yes).
+- Egli and Babcock (2004) beyond its abstract; Francis (1993, 1994); Scott and Pankhurst (1992).
+- Hartill and others (2003) beyond its abstract: the publisher's page answers with a bot check, which was not worked around. It is the one paper on snapper and the tide in an estuary.
+- Two theses in the University of Auckland's ResearchSpace (2292/52985 and 2292/53643), whose pages come back empty and whose files are downloads; one at Victoria University of Wellington, refused.
+
+The two that could change the temperature factor most are Paul 1968 and the 2024 reef paper. A university library should have both, and Hartill 2003.
+
+### What is built by hand and what the server makes
+
+`scripts/build_habitat.py` ties each 100 m square to its nearest wet point of the tide model's constants and writes what the server needs to work without numpy:
+
+| File | What |
+|---|---|
+| `web/public/habitat/snapper_tide_point.bin.gz` | For each square, which of the day file's tide points it reads (0: the tide does not count there) |
+| `web/public/habitat/snapper_tide_weight.bin.gz` | How much the tide counts at each square, 0 to 1 |
+| `src/breamfish/species/snapper_hourly.json` and `.bin.gz` | One row for each square an hourly factor can reach: the season's index, the depth scores, the tide point and its weight. 200 kB |
+
+Both are tied to the version of the tide constants they were made from. **After the tide model's constants change (`scripts/build_currents.py`), run `scripts/build_habitat.py` and commit both.** Until then `tests/test_habitat_build.py` fails, and on the server the hourly index is refused and the season's map shows.
+
+On the server, `src/breamfish/habitat_hours.py` (standard library only) runs inside `breamfish refresh`, after the currents:
+
+- one file for each local day of the forecast, `habitat_snapper_<date>_<version>.json`, holding the hours, the hourly index at the squares the tide reaches, the day's index at the squares only cold water reaches, and each factor's values;
+- `habitat_hours.json`, written last, naming the days, the season each falls in and the water temperature each was rated on.
+
+A day file is 846 kB (345 kB through gzip) when the water is not cold and 944 kB when it is, and there are eight, so 6.8 to 7.6 MB in all, about what the currents' files beside them come to. The browser fetches one day at a time, and only when the switch is on "With the tide". A day is made once (the tide is predictable) and made again only when its water temperature moves by enough to change how cold it counts, and then from the tide values already in the file. The first run takes about 12 seconds; after that a refresh adds about a third of a second.
+
+The browser does no arithmetic. It lays the hour's stored values over the season's grid and paints them with the season's class boundaries. If `habitat_hours.json` or a day's file is missing, old, or made for another version of the committed grids, the map shows the season's index and says so.
+
+The day file names its factors and how each is laid out (by tide point, or one set of values for the day), and the tap panel draws a bar for each factor the manifest lists. Wind against tide can be added as one more factor without changing either.
+
 ## Where it is not shown, and reach
 
 - Water inside the no-take marine reserve is not rated. The mask is the reserve polygon in `web/public/layers/reserves.geojson`, by cell centre.
@@ -62,7 +177,7 @@ Two tests are not done yet. The research trawl records also say where tows caugh
 uv run python scripts/build_habitat.py
 ```
 
-Standard library only, no network, about two seconds. It reads `web/public/seabed/`, the species file, the reserve and the records table, and writes:
+Standard library only, no network, a few seconds. It reads `web/public/seabed/`, the species file, the reserve, the records table and the tide model's constants, and writes:
 
 | File | What |
 |---|---|
@@ -70,10 +185,12 @@ Standard library only, no network, about two seconds. It reads `web/public/seabe
 | `web/public/habitat/snapper_index_<season>.bin.gz` | The index, one grid per season |
 | `web/public/habitat/snapper_<factor>[_<season>].bin.gz` | Each factor's suitability |
 | `web/public/habitat/reach.bin.gz` | Which fishing styles reach each cell (bits 1 boat, 2 kayak, 4 shore) |
+| `web/public/habitat/snapper_tide_point.bin.gz`, `snapper_tide_weight.bin.gz` | Where the tide counts, for the hourly index |
+| `src/breamfish/species/snapper_hourly.json`, `snapper_hourly.bin.gz` | What the server needs to make the hourly index |
 | `web/public/habitat/shore.geojson` | The mainland shore as points, with a class for each season |
 | `docs/habitat-report.md` | The numbers of this build |
 
-Run it after `scripts/build_seabed.py`, or after changing the species file, the reserve or the records, and commit the output with the change. `tests/test_habitat_build.py` rebuilds from what is committed and fails if the committed grids are out of date.
+Run it after `scripts/build_seabed.py`, after `scripts/build_currents.py` (the hourly index reads the tide model's constants), or after changing the species file, the reserve or the records, and commit the output with the change. `tests/test_habitat_build.py` rebuilds from what is committed and fails if the committed files are out of date.
 
 To refresh the records (rarely needed; the sources hardly change):
 
@@ -85,10 +202,11 @@ It keeps the raw answers under `data/habitat/raw/` (not committed) and needs the
 
 ## Where the code is
 
-- `src/breamfish/habitat.py`: the formula. Curves, the geometric mean, the classes, AUC. The only place the index is worked out. Standard library only, so stage 3 can run it on the server.
+- `src/breamfish/habitat.py`: the formula. Curves, the geometric mean, the classes, AUC, and the hourly index (`hourly_index`, `held_back`). The only place an index is worked out. Standard library only, so the server can run it.
+- `src/breamfish/habitat_hours.py`: the hourly index on the server. It reads the rows the build left, predicts the tide at their points, and publishes a file a day.
 - `src/breamfish/grids.py`, `src/breamfish/nztm.py`: reading the byte grids and projecting points, again without numpy.
 - `scripts/build_habitat.py`: the hand-run build.
-- `web/src/habitat.ts`: reads and paints the grids. It works out nothing: a class is read from the stored index and the stored boundaries.
+- `web/src/habitat.ts`: reads and paints the grids, and lays an hour's values over the season's. It works out nothing: a class is read from the stored index and the stored boundaries.
 - `web/src/methods.ts`, `web/methods.html`: the methods page, laid out from the manifest.
 
 ## Limits
@@ -99,3 +217,13 @@ It keeps the raw answers under `data/habitat/raw/` (not committed) and needs the
 - No study compares adult snapper across bottom types by one method at one depth, and none counts them at increasing distance from reef.
 - The squares are 100 m, and bottom type away from charted rock is a 2010 habitat map drawn at a coarse scale. A reef that the chart and that map miss is missing here.
 - Two studies found that small structure on soft bottom matters more to snapper than whether it is sand or mud. No map of this bay shows that structure.
+
+Of the hourly index, as well:
+
+- Both of its factors are rules of thumb from fishing here. No study that could be read measures either. Of the two that bear on the temperature rule, one leans its way by season and one cuts against it. No record of catches has tested them.
+- It can only lower a square. An hour with the tide running and the water warm shows the season's map unchanged.
+- The tide counts at 20,375 of the 100 m squares, in full at 6,218: the harbour, its entrance and round the heads. Most of the open bay has too little tide to count, and 11,632 rated squares are further than 300 m from any wet point of the tide model.
+- The water temperature is one forecast figure for the surface of the open bay. It does not know that the harbour's shallows cool faster and further than the bay.
+- As it stands the temperature factor acts in spring only: in the year looked at no summer or autumn day was cold enough, and in winter it does nothing.
+- The classes stay the season's fifths, so at slack water less than a fifth of the map is in the highest class.
+- The points along the shore, shown for shore fishing, stay the season's.

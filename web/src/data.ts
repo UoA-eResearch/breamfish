@@ -292,6 +292,107 @@ export interface HabitatFactor {
   files: string | Record<Season, string>;
 }
 
+/**
+ * A factor worked out for each hour of the forecast and laid over the season's index
+ * (src/breamfish/habitat_hours.py). There are two kinds: one with a curve of its own that
+ * counts where `counts` says (the tide), and one that mixes two seasons' curves of a
+ * season's factor by how cold the water is (`cold`).
+ */
+export interface HourlyFactor {
+  key: string;
+  label: string;
+  weight: number;
+  unit?: string;
+  confidence?: string;
+  note?: string;
+  limits?: string;
+  points?: Curve;
+  basis?: string;
+  judgement?: string;
+  /** How much the factor counts at a cell, from 0 to 1, by the usual peak of the tide there. */
+  counts?: { unit: string; points: Curve; basis: string; judgement: string; within_m: number };
+  /** How cold the day's water counts as, from 1 to 0, by its temperature. */
+  cold?: { unit: string; points: Curve; basis: string; judgement: string };
+  /** The season's factor whose curves it mixes, and the season it mixes towards. */
+  of?: string;
+  towards?: Season;
+  evidence: { ref: string; says: string }[];
+}
+
+/** A grid of the site's own, beside the manifest. */
+export interface HabitatGrid {
+  file: string;
+  dtype: "uint8" | "uint16";
+}
+
+/** The "hourly" entry of /habitat/manifest.json: the habitat and conditions index. On trial. */
+export interface HabitatHourly {
+  label: string;
+  on_trial: boolean;
+  summary: string;
+  how: string;
+  /** What the day files must have been made from to be laid over these grids. */
+  version: string;
+  tide_version: string | null;
+  grids: {
+    /** For each cell, 1 + which point of the tide model it takes; 0 where the tide does not count. */
+    tide_point: HabitatGrid;
+    /** How much the tide counts at each cell, stored like a suitability; 0 where it does not. */
+    tide_weight: HabitatGrid;
+  };
+  cells: { tide: number; tide_in_full: number; tide_points: number; temperature: Record<Season, number> };
+  factors: HourlyFactor[];
+  limits: string[];
+}
+
+/** One local day of /data/habitat_hours.json. */
+export interface HabitatHoursDay {
+  date: string;
+  file: string;
+  season: Season;
+  hours: string[];
+  /**
+   * The water temperature the day is rated on. Any state but "ok" means there was no
+   * figure fit to use, and the temperature factor was left at 1.
+   */
+  temperature: { state: "ok" | "missing" | "out_of_range"; sst_c: number | null; hours: number; cold: number | null };
+}
+
+/** /data/habitat_hours.json: the days the hourly index is published for. Written last. */
+export interface HabitatHours {
+  schema: number;
+  generated_at: string;
+  species: string;
+  version: string;
+  tide_version: string | null;
+  on_trial: boolean;
+  temperature: { what: string; range_c: [number, number] };
+  days: HabitatHoursDay[];
+}
+
+/**
+ * One day's file, /data/habitat_<species>_<date>_<version>.json. Everything in it is a
+ * stored integer in base64, read with the manifest's `score`. Cells it does not name
+ * keep the season's index.
+ */
+export interface HabitatDay {
+  schema: number;
+  species: string;
+  date: string;
+  season: Season;
+  version: string;
+  hours: string[];
+  /** For each hour, the index of each cell the tide counts at, in the order of the grid. */
+  index: string;
+  /** Where the day's water temperature lowers anything: which cells (one bit each, top bit first) and their index before the tide. */
+  day: { cells: string; count: number; index: string } | null;
+  /**
+   * Each hourly factor. "point": for each hour, its value at each point of the tide
+   * model. "day": one value for each cell of `day`, or null where it is 1 everywhere.
+   */
+  factors: Record<string, { by: "point" | "day"; state: string; values: string | null; cold?: number | null }>;
+}
+
 export interface ValidationGroup {
   source: string;
   label: string;
@@ -341,6 +442,8 @@ export interface HabitatManifest {
     cautions: string[];
   };
   limits: string[];
+  /** The habitat and conditions index, hour by hour. On trial; absent from a build without it. */
+  hourly?: HabitatHourly;
 }
 
 /** currents.json: the tidal currents' lattice, and which days there are. Mirrors breamfish/currents.py. */

@@ -12,6 +12,11 @@ factors together, and every cell can show what each factor contributed.
 It is a habitat index: it ranks places. It is not a catch probability, and nothing
 here knows how many fish there are.
 
+A factor marked hourly (the tide, the water temperature) is not part of that index. It
+is worked out for each hour of the forecast (habitat_hours.py) and laid over the
+season's index as the "habitat and conditions index", which is on trial. hourly_index
+below is the whole of how.
+
 Standard library only: this module runs on the server.
 """
 
@@ -29,6 +34,20 @@ SPECIES_DIR = Path(__file__).parent / "species"
 # the logarithm needs a floor, and this one is far below any class boundary.
 FLOOR = 1e-6
 
+# Suitabilities and the index run from 0 to 1 and are stored in 200 steps: stored 1 is
+# 0, stored 201 is 1, and stored 0 is "not rated" as in every seabed layer. The index is
+# always worked out from factors that have been stored and read back, so the bars the
+# site shows are exactly the numbers the index was made from.
+STEPS = 200
+
+
+def stored(value: float | None) -> int:
+    return 0 if value is None else 1 + round(max(0.0, min(1.0, value)) * STEPS)
+
+
+def unstored(code: int) -> float | None:
+    return None if code == 0 else (code - 1) / STEPS
+
 
 @dataclass(frozen=True)
 class Factor:
@@ -41,6 +60,11 @@ class Factor:
     @property
     def seasonal(self) -> bool:
         return "curve" in self.spec
+
+    @property
+    def hourly(self) -> bool:
+        """Worked out for each hour of the forecast, not once for a season."""
+        return bool(self.spec.get("hourly"))
 
     def points(self, season: str) -> list[list[float]] | None:
         """The curve as [value, suitability] pairs, or None for a factor scored by class."""
@@ -66,9 +90,16 @@ class Species:
     key: str
     name: str
     scientific_name: str
-    factors: tuple[Factor, ...]
+    factors: tuple[Factor, ...]  # the season's index is made of these
     seasons: dict[str, list[int]]
     spec: dict = field(repr=False)
+    hourly: tuple[Factor, ...] = ()  # and these are laid over it hour by hour
+
+    def factor(self, key: str) -> Factor:
+        for factor in self.factors + self.hourly:
+            if factor.key == key:
+                return factor
+        raise KeyError(key)
 
     def season_of(self, month: int) -> str:
         for season, months in self.seasons.items():
@@ -79,12 +110,15 @@ class Species:
 
 def load_species(key: str, directory: Path = SPECIES_DIR) -> Species:
     spec = tomllib.loads((directory / f"{key}.toml").read_text())
-    factors = tuple(
+    every = tuple(
         Factor(f["key"], f["label"], f["input"], float(f["weight"]), f) for f in spec["factor"]
     )
+    factors = tuple(f for f in every if not f.hourly)
+    hourly = tuple(f for f in every if f.hourly)
     check(spec, factors)
+    check_hourly(spec, factors, hourly)
     return Species(
-        spec["key"], spec["name"], spec["scientific_name"], factors, spec["seasons"], spec
+        spec["key"], spec["name"], spec["scientific_name"], factors, spec["seasons"], spec, hourly
     )
 
 
@@ -107,14 +141,46 @@ def check(spec: dict, factors: tuple[Factor, ...]) -> None:
                 if not scores or not all(0 <= s <= 1 for s in scores.values()):
                     raise ValueError(f"{factor.key}: needs points, or scores from 0 to 1")
                 continue
-            values = [p[0] for p in points]
-            if len(points) < 2 or values != sorted(set(values)):
-                raise ValueError(f"{factor.key}: curve values must increase")
-            if not all(0 <= p[1] <= 1 for p in points):
-                raise ValueError(f"{factor.key}: suitability must be from 0 to 1")
-        for item in factor.spec.get("evidence", []):
-            if item["ref"] not in spec["reference"]:
-                raise ValueError(f"{factor.key}: evidence cites unknown reference {item['ref']}")
+            check_curve(factor.key, points)
+        check_evidence(spec, factor)
+
+
+def check_curve(key: str, points) -> None:
+    values = [p[0] for p in points or []]
+    if len(values) < 2 or values != sorted(set(values)):
+        raise ValueError(f"{key}: curve values must increase")
+    if not all(0 <= p[1] <= 1 for p in points):
+        raise ValueError(f"{key}: suitability must be from 0 to 1")
+
+
+def check_evidence(spec: dict, factor: Factor) -> None:
+    for item in factor.spec.get("evidence", []):
+        if item["ref"] not in spec["reference"]:
+            raise ValueError(f"{factor.key}: evidence cites unknown reference {item['ref']}")
+
+
+def check_hourly(spec: dict, factors: tuple[Factor, ...], hourly: tuple[Factor, ...]) -> None:
+    """The same for the hourly factors. There are two kinds: a curve of its own, counted
+    where a second curve says (the tide), and a mix of two seasons' curves of one of the
+    season's factors (the water temperature)."""
+    for factor in hourly:
+        if factor.weight <= 0:
+            raise ValueError(f"{factor.key}: weight must be above zero")
+        check_evidence(spec, factor)
+        if "cold" in factor.spec:
+            check_curve(factor.key, factor.spec["cold"].get("points"))
+            of = [f for f in factors if f.key == factor.spec.get("of") and f.seasonal]
+            if not of or factor.spec.get("towards") not in spec["seasons"]:
+                raise ValueError(f"{factor.key}: needs a seasonal factor and a season to mix")
+            # Only then is the hourly index the season's with that factor's score mixed.
+            if factor.weight != of[0].weight:
+                raise ValueError(f"{factor.key}: must weigh the same as {of[0].key}")
+        else:
+            check_curve(factor.key, factor.spec.get("points"))
+            counts = factor.spec.get("counts", {})
+            check_curve(factor.key, counts.get("points"))
+            if not counts.get("within_m", 0) > 0:
+                raise ValueError(f"{factor.key}: needs a distance to count within")
 
 
 def interpolate(points: list[list[float]], value: float) -> float:
@@ -142,6 +208,50 @@ def combine(parts: dict[str, float | None], weights: dict[str, float]) -> float 
     if weight == 0:
         return None
     return exp(total / weight)
+
+
+# --- By the hour ---------------------------------------------------------------------------
+
+
+def hourly_index(
+    season_index: float, season_weight: float, parts: list[tuple[float, float]]
+) -> float:
+    """The season's index with the hour's factors laid over it.
+
+    parts holds (suitability, weight) for each hourly factor that applies to the cell;
+    season_weight is the weight of the season's factors that had data for it. Each
+    hourly factor's weighted logarithm is added to the season's sum, and the sum is
+    still divided by the season's weight alone. So with every hourly factor at 1 this is
+    the season's index exactly, a factor can only lower it, and an hourly factor counts
+    for as much as a season's factor of the same weight.
+
+    Dividing by all the weights instead would make it a mean of more things, and a
+    factor at 1 would then pull a cell's index up, most where it counts most: water
+    would climb the ranking for having a tide at all.
+    """
+    total = season_weight * log(max(season_index, FLOOR))
+    for value, weight in parts:
+        total += weight * log(max(value, FLOOR))
+    return exp(total / season_weight)
+
+
+def how_cold(factor: Factor, temperature: float) -> float:
+    """From 1 (as cold as the season the factor mixes towards) to 0 (not cold)."""
+    return interpolate(factor.spec["cold"]["points"], temperature)
+
+
+def held_back(own: float, towards: float, cold: float) -> float:
+    """What cold water leaves of a cell's score on a seasonal factor, as a factor.
+
+    own is the score its season's curve gives it and towards the score the other
+    season's curve gives it. Fully cold, the cell scores the lower of the two; not cold,
+    its own; between, a straight mix. The answer times `own` is that score, so with the
+    same weight as the seasonal factor the hourly index is the season's index with that
+    score put in its place. Never above 1: cold water raises nothing.
+    """
+    if own <= 0 or towards >= own:
+        return 1.0
+    return 1.0 - cold * (1.0 - towards / own)
 
 
 def fifths(values: list[float]) -> list[float]:
