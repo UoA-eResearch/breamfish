@@ -45,10 +45,12 @@ def table(path: str):
     return (minutes, heights, np.array([e["type"] == "high" for e in events])), start
 
 
-def predicted(constants: dict, start: datetime, days: int = 365):
-    """The highs and lows of a tide summed minute by minute from {wave: (m, degrees)}."""
+def predicted(constants: dict, start: datetime, days: int = 365, corrected: bool = True):
+    """The highs and lows of a tide summed minute by minute from {wave: (m, degrees)}:
+    (minutes from start, height in m, is it a high). corrected=False leaves the moon's
+    18.6 year cycle at its middle, as the model's own runs have it."""
     names = [name for name in harmonic.NAMES if name in constants]
-    rows = analysis.turning(names, True, start, np.arange(days * 1440) / 60)
+    rows = analysis.turning(names, corrected, start, np.arange(days * 1440) / 60)
     parts = [seabed_depth.MSL_M]
     for name in names:
         size, lag = constants[name]
@@ -62,8 +64,19 @@ def predicted(constants: dict, start: datetime, days: int = 365):
     return turn + shift, at - 0.25 * (before - after) * shift, step[turn - 1] > 0
 
 
-def report(label: str, ours, theirs) -> None:
-    minutes, heights, high = ours
+def matched(ours, theirs, high: bool):
+    """Each of their highs (or lows) with our nearest: minutes we are later, metres we
+    are higher."""
+    mine, mine_h = ours[0][ours[2] == high], ours[1][ours[2] == high]
+    other, other_h = theirs[0][theirs[2] == high], theirs[1][theirs[2] == high]
+    i = np.clip(np.searchsorted(mine, other), 1, len(mine) - 1)
+    i = np.where(np.abs(mine[i - 1] - other) < np.abs(mine[i] - other), i - 1, i)
+    ok = np.abs(mine[i] - other) < MATCH_MIN
+    return (mine[i] - other)[ok], (mine_h[i] - other_h)[ok]
+
+
+def report(label: str, ours, theirs, whose: str = "LINZ's") -> None:
+    minutes, _, high = ours
     gap = np.diff(minutes)
     rise, fall = gap[high[1:] & ~high[:-1]].mean(), gap[~high[1:] & high[:-1]].mean()
     print(f"{label}: rises for {rise:.1f} min, falls for {fall:.1f}")
@@ -71,19 +84,14 @@ def report(label: str, ours, theirs) -> None:
         return
     late = {}
     for kind, name in ((True, "high"), (False, "low")):
-        mine, mine_h = minutes[high == kind], heights[high == kind]
-        linz, linz_h = theirs[0][theirs[2] == kind], theirs[1][theirs[2] == kind]
-        i = np.clip(np.searchsorted(mine, linz), 1, len(mine) - 1)
-        i = np.where(np.abs(mine[i - 1] - linz) < np.abs(mine[i] - linz), i - 1, i)
-        apart, taller = mine[i] - linz, mine_h[i] - linz_h
-        ok = np.abs(apart) < MATCH_MIN
-        late[name] = apart[ok].mean()
+        apart, taller = matched(ours, theirs, kind)
+        late[name] = apart.mean()
         print(
-            f"  {name:4s} waters: {late[name]:+.1f} min from LINZ's (spread {apart[ok].std():.1f}),"
-            f" {100 * taller[ok].mean():+.1f} cm (spread {100 * taller[ok].std():.1f}),"
-            f" {int(ok.sum())} matched"
+            f"  {name:4s} waters: {late[name]:+.2f} min from {whose} (spread {apart.std():.2f}),"
+            f" {100 * taller.mean():+.2f} cm (spread {100 * taller.std():.2f}),"
+            f" {len(apart)} matched"
         )
-    print(f"  highs later than lows by {late['high'] - late['low']:+.1f} min")
+    print(f"  highs later than lows by {late['high'] - late['low']:+.2f} min")
 
 
 def main(table_path: str, *runs: str) -> None:

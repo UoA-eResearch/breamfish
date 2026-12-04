@@ -189,7 +189,7 @@ Against the 1984 to 1985 gauge record the model's M4 is 39 minutes early and a q
 - **The other shallow-water waves.** MS4 and MN4 are early too, by 46° and 30°, and MS4 is half the record's size. M6, which friction makes, is right: 1.17 cm at 342.7°, where the record has 1.38 cm at 340.2°. So the three quarter-day waves differ from the record in the same way, which points to one cause, and it is not friction.
 - **LINZ's tide table** ("How it compares"). By the table, the model's quarter-day waves are about right and the old record's are not.
 
-So the old record and the newer table disagree about M4, and the model sides with the table. What changed in forty years is not known here. Two candidates are the sea's level and the seabed. Half of the harbour inside the entrance dries at the lowest tides (52 of 109 km² in the model's mesh is above chart datum), so the tide's shape there depends on how high the sea stands over the flats.
+So the old record and the newer table disagree about M4, and the model sides with the table. What changed in forty years is not known here. Two candidates are the sea's level and the seabed. Half of the harbour inside the entrance is tidal flat (52 of the 109 km² of the model's mesh there is above chart datum), so the tide's shape depends on how high the sea stands over the flats.
 
 **The rule.**
 
@@ -198,7 +198,7 @@ So the old record and the newer table disagree about M4, and the model sides wit
 3. Two runs of 33 days are made, for information.
    - **The sea of 1984 and 1985**: the same seabed with the sea 7 cm lower (`setup.py ... level=-0.07`). It asks whether a lower sea moves the model's M4 towards the old record's. It cannot be taken up, whatever it shows: the site predicts today's tide.
    - **Half the time step**: 30 seconds in place of 60 (`dt=30`). It tests the arithmetic. If M4 at the gauge moves by more than 0.1 cm, or the ordinary peak off Home Point by more than 1%, the 60 second step is too coarse. Then a year is run at 30 seconds, and the site's file is rebuilt from it if it passes 2.
-4. Each run is set against the first 33 days of the year the site's file is from, which has the same start and the same open edge. Both are fitted the same way: the hours after the first three days, with thirteen waves (O1, K1, N2, M2, S2, Mm, MSf, MN4, M4, MS4, 2MN6, M6 and 2MS6). Thirty days cannot tell the others apart.
+4. Each run is set against the first 33 days of the year the site's file is from, which has the same start and the same open edge (`scripts/currents/trials.py`). Both are fitted the same way: the hours after the first three days, with thirteen waves (O1, K1, N2, M2, S2, Mm, MSf, MN4, M4, MS4, 2MN6, M6 and 2MS6). Thirty days cannot tell the others apart.
 
 How far a 30-day fit can be trusted was tried on the year's own output. The first 30 days give M4 as 0.99 cm at 111.2°, where the whole year's 25-wave fit gives 1.00 cm at 109.8°. Four other stretches of 30 days gave 0.99 to 1.03 cm and 107.2° to 110.3°. So a run has to move M4 by more than about 0.05 cm to be seen at all.
 
