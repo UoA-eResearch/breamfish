@@ -78,13 +78,15 @@ A 1 km wind forecast is run once a day on a separate cluster and published to a 
 
 ## The aerial photo (on trial)
 
-The aerial photo is one archive of map tiles, about 135 MB, too large to commit. It is built once ([imagery.md](imagery.md#the-aerial-photo)), published to the cluster's public object store, and fetched from there by the web server. The server needs three things, all in the Puppet control repo. **None of them is applied yet** (4 December 2026): they are written out as two patches for the owner. The archive itself is built and published (`aerial_62e738b015d8.pmtiles`, 4 December 2026).
+The aerial photo is one archive of map tiles, about 135 MB, too large to commit. It is built once ([imagery.md](imagery.md#the-aerial-photo)), published to the cluster's public object store, and fetched from there by the web server. The server needs three things, all in the Puppet control repo. The timer and the nginx location are applied (4 December 2026). **The address is not set yet**: it waits for this code to be released, so that the server has the command. The archive itself is built and published (`aerial_62e738b015d8.pmtiles`, 4 December 2026).
 
 1. **A daily timer** for `breamfish aerial`: `breamfish-aerial.service` (the same account, environment file and limits as the refresh, with a 30 minute time limit) and `breamfish-aerial.timer`, with the directory `/var/lib/breamfish/aerial`.
 2. **One line in `/etc/breamfish/env`:** `BREAMFISH_AERIAL_URL`, the address of the manifest, from `site::profile::breamfish::aerial_url` in the node's Hiera file. It is a public address, not a secret. Remove the key and the command stops looking; the archive already there stays.
 3. **An nginx location:** `/aerial/` served from `/var/lib/breamfish/aerial/` as `application/octet-stream`, with `expires 1y` and no `add_header`. It must be a location of its own: under `/data/` the file would go out as JSON, nginx would compress it, and a compressed response is never answered by range.
 
-The order matters. Merge the code first, so the server has the command. Then the timer and the location. The archive must be published before the address is set, and it is. Set the address last: until then the command does nothing.
+The order matters. The server must have the command before the address is set, and the archive must be published before then too. Set the address last: until then the command does nothing. As it happened the timer went on before the code was released; a timer that fires before the release fails with an unknown-command error and harms nothing.
+
+The location was tested on the server when it went on (4 December 2026): a ranged request for a file put there for the test returned 206 with `Content-Range`, as `application/octet-stream`, uncompressed though compression was offered; a missing file returned 404; a second agent run changed nothing.
 
 What the command does: it reads the manifest, and looks at the file it names: if the server already holds it, whole and with the right SHA-256, nothing is fetched. Otherwise it fetches the archive, checks the length, the SHA-256 and the file's first bytes, puts the archive in place, and only then writes `/var/lib/breamfish/published/aerial.json`, which the page reads. It keeps the archive before this one and removes older ones. It refuses to fetch if less than 1 GB of disk would be left. When anything fails it exits 1 and leaves everything as it was.
 
@@ -101,7 +103,7 @@ df -h /var/lib/breamfish                                           # room for tw
 - **To take the photo off the map:** remove the Hiera key, then delete `/var/lib/breamfish/published/aerial.json`. The Photo switch then offers the satellite picture alone.
 - **To go back to the archive before:** publish its manifest again from the cluster. The server still has the file, so nothing large is fetched.
 - **A 200 instead of a 206** means the archive is being compressed or served by the wrong location: check the `/aerial/` location is there with `sudo nginx -T | grep -A6 'location /aerial/'`.
-- The server's free disk has not been looked at (4 December 2026).
+- The server had 26 GB free on 4 December 2026.
 
 ## Network
 
