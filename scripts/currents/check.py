@@ -51,8 +51,11 @@ LIMITS = [
     "and in the open bay, where the tide is weak, they are often the larger part.",
     "It is the average from the surface to the bottom. The surface usually runs faster and "
     "the bottom slower.",
-    "No measured current was used to check it, because none is published as data. The level "
-    "of the tide was checked, and levels can be right where currents are not.",
+    "One measured current has been set against it: a day and a night in 2016 on a shallow "
+    "bank inside the harbour. There it had the flood's speed, was a fifth to a quarter slow "
+    "at the ebb's fastest, and turned a quarter of an hour late on average. Nothing measured "
+    "at the entrance is published as data. The level of the tide was checked, and levels can "
+    "be right where currents are not.",
     "Seabed friction is not known. Run for a year with a fifth less of it and with a fifth "
     "more, the current at the entrance was about 6% faster and 6% slower.",
     "It sees nothing smaller than its mesh: eddies behind rocks, wharves and moorings are "

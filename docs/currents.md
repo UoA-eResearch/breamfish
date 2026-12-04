@@ -80,6 +80,26 @@ What has been published ([data-sources.md](data-sources.md)) is 1.1 to 1.3 m/s a
 
 The fastest of 2026 is higher than it was under the ten-wave boundary (1.38 m/s off Home Point) and the ordinary tide is not. The added waves make the largest tides larger and the smallest smaller. One of them, L2, is 1.2 to 1.3 times its usual size through 2026 ("What the model will hold at these speeds", below).
 
+**A measured current: MacDonald Bank, 1 and 2 June 2016** (`scripts/currents/measured.py`). First done on 5 December 2026, after the constants were built, so nothing in the model was fitted to it. Parsons and others (2018, [data-sources.md](data-sources.md)) kept a current meter for 28 hours on MacDonald Bank, a shallow bank inside the harbour, 3 km north-north-west of the Marsden Point gauge and 6 km in from Home Point. Its depth, speed and direction every ten minutes are in the paper's supporting file. It is the one measured current here that was found published as data. The model's nearest point that never dries is 32 m from the paper's position, which is given to about 100 m. The tide was larger than usual: 2.1 m at the gauge in the model, where an ordinary tide of 2026 is 1.8 m and springs 2.3.
+
+| | Measured | Model |
+|---|---|---|
+| Fastest of each flood (three) | 0.15, 0.18, 0.16 m/s | 0.18, 0.19, 0.19 |
+| Fastest of each ebb (two) | 0.29, 0.30 m/s | 0.22, 0.24 |
+| The flood runs towards | 330° | 356° |
+| The current turns (1 and 2 June, NZST) | 15:16, 21:10, 03:47, 09:30 | 15:25, 21:26, 03:50, 10:00 |
+
+The measured speeds are means over 50 minutes, because single readings jump about (they reach 0.38 m/s on the ebb). The first flood and the last are cut short by the ends of the record.
+
+- **Size.** The flood is right to within 0.03 m/s, the model a little over. The ebb is the stronger in both, as the paper says of the bank ("ebb dominated"), but the model's ebb is a fifth to a quarter under the measured at its fastest. Taken each along its own line, the two series are 0.05 m/s apart (root mean square) and go together (r 0.94).
+- **Timing.** The model's current turns 3 to 30 minutes after the measured one: 15 minutes on average over four turns.
+- **Direction.** 26° apart. The file does not say whether its bearings are from true north or from the meter's compass. A compass here points east of true north by about 20°, which is the way the gap goes and most of its size; that figure is from memory and was not looked up for 2016, so the gap is left as found.
+- **The level, by the way.** The meter's depth follows the model's level at the gauge to 6 cm, with 0.99 of its range.
+
+What this is worth: one day, at one place, on a bank where the tide runs at a fifth of its speed at the entrance. It says nothing of the channel, where the forecast's named places are. And three things are not known that could each account for part of what differs. The file does not say at what height the speed was taken, or whether it is the average over the depth, which is what the model gives. The depth at the meter was about 1.8 m below the mean level of those two days, where the model's point is 1.4 m below mean sea level: the seabed differs, or the sea stood high. The wind of those two days was not looked up; the paper says the waves were under 5 cm.
+
+How the file's times were read. It counts in "year days" and does not say from when or in which zone. Four readings were tried against the model's level (1 January as day 1 or day 0, New Zealand standard time or UTC). With 1 January as day 0 and New Zealand standard time, so that the record starts at noon on 1 June, depth and level are 6 cm apart; the other three leave 17 to 35 cm. The paper says June. This leans on the model's level keeping time, which LINZ's table (above) says it does to a few minutes.
+
 **Friction.** The year was run at two other values, a fifth less and a fifth more, for information; neither was kept. All three of these runs had the ten-wave boundary, and each was fitted with 22 of the waves (all but NU2, T2 and Mm). The level is counted over the sixteen waves of the first fit, so that the waves missing at the open edge do not swamp it.
 
 | Manning | Level against the gauge | M4 at the gauge (gauge: 1.34 cm) | Usual peak off Home Point | Marsden Point | Northport |
@@ -92,6 +112,7 @@ The fastest of 2026 is higher than it was under the ten-wave boundary (1.38 m/s 
 - The speeds at the entrance are known no better than about 6% either way, and in the open bay 1 to 2%.
 - Friction alone cannot bring M4 to the gauge record's. More of it brings M4's timing closer and takes its size further off; less does the opposite. By LINZ's table (above) the rise is 6.1 minutes longer than the fall; at the three values the model has 3.8, 5.2 and 5.8 minutes, so the table is nearest 0.025 and 0.030.
 - The forecast calls an hour slack under a quarter of the usual peak. Off Home Point 21.5%, 20.5% and 19.8% of the year is slack at the three values, so friction hardly moves it. In the channel off Marsden Point it is 34.6%, 29.1% and 24.0%, so there it does.
+- On MacDonald Bank (above) the three years, like for like, turn 14 minutes before the measured current on average at 0.020, 23 minutes after it at 0.025 and 45 after at 0.030. Their ebbs peak at 0.24 to 0.26, 0.22 to 0.23 and 0.20 to 0.21 m/s against the measured 0.29 to 0.30; their floods at 0.21 to 0.22, 0.19 to 0.20 and 0.18 to 0.19 against 0.15 to 0.18. So the turn sits between 0.020 and 0.025, the ebb asks for less friction and the flood for more. One day on one bank decides nothing, and nothing was changed for it.
 - The head of the harbour is more sensitive and has no gauge here to check it. In four-day runs of 29 November 2026 the range near Portland moved between 2.67 and 2.82 m.
 
 **How the fit came to 25 waves.** The first fit, of 29 November 2026, had sixteen. On 3 December `harmonic.py` learned six more that shallow water makes: MSf, 2MS2, 2MN2, MO3, MK3 and S4. A trial fit of the 188-day run with all 22 rebuilt the 15 days held out better (the level at the gauge to 0.5 cm, from 0.9 cm). It also showed that the model had 0.5 cm at 2MS2's speed and 0.6 cm at 2MN2's, a quarter of what the gauge has there. The sun and moon raise waves of their own at those two speeds (MU2 and L2), and the model's open edge does not carry them. On 4 December the two were given those names, and NU2 and T2 were added, which makes 24. Mm was added on 5 December ("Taken up all the same, and one more wave", below).
@@ -232,7 +253,7 @@ So of the three areas only the entrance has its tide rated. For the other two th
 
 **What is not known.**
 
-- In the model the current off Home Point turns about half an hour after high water at Marsden Point and 40 to 80 minutes after low water. No measurement of a current here says whether that is right. The wave that sets it (M4) is the one where the model is furthest from the 1984 to 1985 gauge record, though not from LINZ's tide table ("How it compares").
+- In the model the current off Home Point turns about half an hour after high water at Marsden Point and 40 to 80 minutes after low water. No measurement of a current at the entrance says whether that is right. On a bank 6 km inside, on the one day that was measured, the model's turn came 3 to 30 minutes late ("A measured current"). The wave that sets it (M4) is the one where the model is furthest from the 1984 to 1985 gauge record, though not from LINZ's tide table ("How it compares").
 - That slack water fishes worse is what people who fish here say. Nothing on this site has tested it against catches.
 - One place stands for a whole area. A bank a few hundred metres from the channel turns at a different time.
 
@@ -258,6 +279,7 @@ Copy `data/currents/run/` to the cluster and run it ("The tide model" in the clu
 ```bash
 uv run python scripts/currents/compare.py new=data/currents/constants.npz   # against the gauge; more than one file to compare runs
 uv run python scripts/currents/highlow.py data/cache/linz_marsden_point_2026.csv new=data/currents/constants.npz   # against LINZ's high and low waters
+uv run python scripts/currents/measured.py data/currents/constants.npz S1.txt   # against the current measured on MacDonald Bank; the file is the paper's, see the script
 uv run python scripts/currents/check.py data/currents/constants.npz data/currents/about.json
 uv run python scripts/build_currents.py data/currents/constants.npz data/currents/about.json
 ```
