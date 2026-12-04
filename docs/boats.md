@@ -922,13 +922,16 @@ Checked, on 4 December 2026:
   3,458 km² and ordered nothing. Its count is the table above, figure for figure: the
   file it published differs from the one made on the laptop only in the time it was
   made, and it passed the site's reader.
+- **The schedule.** The first scheduled run, a dry run, started by itself on
+  5 December 2026 at 03:30 and took 1 minute 14 seconds, the days being counted
+  already. It searched October 2026 again, read December as over the limit and
+  ordered nothing. The file it published is the hand-started run's but for the time
+  it was made, and it passed the site's reader.
 
 Not checked:
 
 - **The job has placed no order.** Its ordering, waiting and downloading have run
   against stand-ins only. The first real order will be the first test of them.
-- **The schedule.** On the cluster the job has run only when started by hand. Its
-  first scheduled run is on 5 December 2026 at 03:30, a dry run.
 - **How long an order takes to fetch on the cluster.** Downloads from far away are
   slow there: the cluster's runbook says why. The first real order will show it.
 - **The wind rule.** No pass held has a reading from the log, so every pass so far is
