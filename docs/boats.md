@@ -962,6 +962,8 @@ private directory, and the key written to `/home/breamfish/.config/vhpc/planet.e
 (mode 0600) from a vault file the owner made. The eight orders already held were
 copied into the private directory that day, so the count has the six days above and
 its land file. The scheduled job is a dry run unless `vhpc_planet_orders` is true in
-that repository. Its runbook says how to turn ordering on and how to stop it
-(`touch /project/breamfish/planet/STOP`). The server was given the count's address
+that repository. It was set to true on 5 December 2026, after the first scheduled
+run, a dry run, had ordered nothing and given the same count. The first run that may
+order is 5 January 2027. Its runbook says how to turn ordering off again and how to
+stop it at once (`touch /project/breamfish/planet/STOP`). The server was given the count's address
 the same day. Its side is in [runbook.md](runbook.md).
