@@ -277,7 +277,16 @@ def test_written_files_are_the_ones_the_manifest_names(scene, tmp_path):
     every = manifest["factors"] + manifest["hourly"]["factors"]
     cited = {item["ref"] for factor in every for item in factor["evidence"]}
     assert cited == set(manifest["references"])
-    assert [factor["key"] for factor in manifest["hourly"]["factors"]] == ["tide", "temperature"]
+    hourly = {factor["key"]: factor for factor in manifest["hourly"]["factors"]}
+    assert list(hourly) == ["tide", "wind_tide", "temperature"]
+    # The methods page is given every number of the wind against the tide, each with
+    # what is published about it and what was decided here.
+    wind = hourly["wind_tide"]
+    assert wind["counts_with"] == "tide" and 0 <= wind["lowest"] < 1
+    for table in ("wind", "against", "running"):
+        assert wind[table]["points"] and wind[table]["basis"] and wind[table]["judgement"]
+    assert "3 December 2026" in wind["judgement"]
+    assert any("three" in text.lower() for text in manifest["hourly"]["limits"])
     assert manifest["hourly"]["on_trial"] is True
     # Called what the owner asked for, and honest about what it rests on.
     assert manifest["hourly"]["label"] == "Catch forecast"
@@ -288,6 +297,7 @@ def test_written_files_are_the_ones_the_manifest_names(scene, tmp_path):
     assert "## Against the places snapper were recorded" in report
     assert "| Summer |" in report
     assert "## By the hour" in report
+    assert "Wind against tide counts at the same cells" in report
     # What the server reads is written beside the species file, and reads back whole.
     assert json.loads((tmp_path / "snapper_hourly.json").read_text()) == built.hourly.meta
     assert gzip.decompress((tmp_path / "snapper_hourly.bin.gz").read_bytes()) == built.hourly.body
