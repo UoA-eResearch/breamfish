@@ -100,7 +100,7 @@ The credit, its link, the licence and the licensor are in the manifest, written 
 
 At quality 80, zoom 17 is 97 MB of it and zoom 16 another 28 MB. `--max-zoom 16` would give about 38 MB at 1.9 m to a pixel.
 
-**The time, measured** on a 12-core laptop with 8 workers: 54 seconds to fetch the 109 sheets and 88 seconds to make the tiles. A trial of six sheets around the harbour entrance (`--sheets`) took under 15 seconds to fetch and under 15 to build, and made 6.3 MB.
+**The time, measured.** On the cluster, as a job of 8 cores (4 December 2026): 4 minutes 32 seconds in all, 139 seconds of it fetching the 109 sheets and 126 making the tiles, with 6.1 GB of memory at the most. On a 12-core laptop with 8 workers: 54 seconds to fetch and 88 to make the tiles. A trial of six sheets around the harbour entrance (`--sheets`) took under 15 seconds to fetch and under 15 to build, and made 6.3 MB.
 
 ### How it reaches the map
 
@@ -140,7 +140,7 @@ On the cluster, as the `breamfish` account, in `/project/breamfish/aerial`. It h
 git clone --depth 1 https://github.com/UoA-eResearch/breamfish.git code   # or copy scripts/ there: the cluster's reach to GitHub was not checked
 /bin/python3.12 -m venv venv && venv/bin/pip install numpy rasterio pmtiles
 squeue
-sbatch -p compute -c 8 --mem=16G -t 01:00:00 -o build-%j.out --wrap "venv/bin/python code/scripts/build_aerial.py --raw raw --out build --workers 8"
+sbatch -p compute -c 8 --mem=16G -t 02:00:00 -J aerial -o build-%j.out --wrap "venv/bin/python code/scripts/build_aerial.py --raw raw --out build --workers 8"
 ```
 
 Then publish the archive first and the manifest last, so the manifest never names a file that is not there:
@@ -150,4 +150,4 @@ Then publish the archive first and the manifest last, so the manifest never name
 /opt/apps/breamfish/bin/vhpc-publish build/aerial.json aerial/aerial.json
 ```
 
-The cluster build has not been run (4 December 2026): the figures above are from a laptop. The same script ran there under Python 3.12 with those three libraries. Its bytes differ from one Python to another, so the cluster's archive will have a version of its own. The server side is in [runbook.md](runbook.md).
+**As built and published** (4 December 2026, job 570): `aerial_62e738b015d8.pmtiles`, 134,877,280 bytes, 19,240 tiles, with its manifest at `https://object-store.rc.nectar.org.au/v1/AUTH_f63e362d57f7476ebd137e6ccd29d940/vhpc-breamfish/aerial/aerial.json`. It was checked there (its SHA-256 against its name, and tiles read at Marsden Point and Taranga), and then fetched from that address with `breamfish aerial` on a development machine, which took 18 seconds and accepted it. It is the same size to the byte as the laptop's build and has a different SHA-256, so a rebuild is a new version even when nothing has changed. The kept sheets (3.3 GB) are in `/project/breamfish/aerial/raw`; a second run there fetches nothing. The server side is in [runbook.md](runbook.md).
