@@ -78,7 +78,7 @@ A 1 km wind forecast is run once a day on a separate cluster and published to a 
 
 ## Boats in 3 m pictures (on trial)
 
-A job on the same cluster counts boats in a few days of PlanetScope pictures each month and publishes the count to a public object-store address ([boats.md](boats.md), "The monthly job"). The pipeline fetches it only when `/etc/breamfish/env` holds `BREAMFISH_PLANET_BOATS_URL`. Remove that line and the pipeline stops looking.
+A job on the same cluster counts boats in a few days of PlanetScope pictures each month and publishes the count to a public object-store address ([boats.md](boats.md), "The monthly job"). The pipeline fetches it only when `/etc/breamfish/env` holds `BREAMFISH_PLANET_BOATS_URL`, which Puppet writes from `site::profile::breamfish::planet_boats_url` in the node's Hiera file. It is a public address, not a secret, and has been set since 4 December 2026. Remove the key and the pipeline stops looking.
 
 - It is published as `/data/boats_planet.json`, and listed in `status.json` as `cluster_boats` with `"optional": true`. Its being down never marks the site as stale.
 - The map offers "Boats in 3 m pictures (on trial)" only while `status.json` lists the source and the file is there, with Planet's credit beside it.
