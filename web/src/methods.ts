@@ -293,7 +293,7 @@ function renderCurrents(index: CurrentsIndex): Node[] {
     el("h3", "How it compares"),
     el(
       "p",
-      `The level of the tide was compared with the gauge at Marsden Point (${check.gauge.replace("Marsden Point, ", "")}), which the model was not shown. Over a year the two differ by about ${Math.round(check.level_rms_m * 100)} cm (root mean square). These are the largest of the waves the tide is made of: how high each is, and how late, in degrees of its own cycle.`,
+      `The level of the tide was compared with the gauge at Marsden Point (${check.gauge.replace("Marsden Point, ", "")}), which nothing in the model was fitted to. Over a year the two differ by about ${Math.round(check.level_rms_m * 100)} cm (root mean square). ${check.level_note ? `${check.level_note} ` : ""}These are the largest of the waves the tide is made of: how high each is, and how late, in degrees of its own cycle.`,
     ),
     table(
       ["Wave", "Model height", "Gauge height", "Model lag", "Gauge lag"],

@@ -10,8 +10,8 @@ constants are fitted without them and then used to predict them, which is the te
 whether the list of constituents is long enough. WAVES is a list to fit in place of all
 that harmonic.py knows, with commas between, for trying a shorter list on the same days.
 
-2MS2 is 0.073 degrees an hour from 2N2, the closest pair: the usual rule asks for 205
-days to tell them apart.
+T2 is 0.041 degrees an hour from S2, the closest pair: one turn in a year, so the fit
+needs a year of output. A shorter run has to be given a list without T2.
 """
 
 from __future__ import annotations

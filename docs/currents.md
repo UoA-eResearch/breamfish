@@ -6,71 +6,178 @@ Nobody publishes tidal currents for the entrance as data. Reports for port conse
 
 ## How it is made
 
-The model was run once. What it left is small, is committed, and is all the server needs: nothing is fetched and nothing on the cluster has to be running.
+The model is run by hand on the cluster, a year at a time. What a run leaves is small, is committed, and is all the server needs: nothing is fetched and nothing on the cluster has to be running. The committed constants are from the year run on 4 December 2026.
 
 1. **Depths** (`scripts/currents/bathymetry.py`). The site's own seabed merge ([seabed.md](seabed.md)), from the same cached sources, run on a wider frame. The site's grids stop at 174.37° E; the tide that fills the upper harbour goes through the entrance, so the model needs all of it. Water is everything below mean high water springs. Depths are turned to mean sea level (chart datum plus 1.63 m).
 2. **Mesh** (`mesh.py`, with gmsh). Triangles 45 m across within about 4 km of the entrance, 70 m in the harbour, 160 m along open coast, growing to about 1.5 km offshore. About 53,000 points. Openings narrower than 60 m are closed and islands under 3 hectares are covered over.
-3. **Boundary tide** (`eot20.py`). The open edge runs along 6,044,000 N, 1,762,940 E and 6,001,060 N (NZTM), 25 to 30 km from the entrance. Its level is the sum of ten waves from EOT20: M2, S2, N2, K2, 2N2, K1, O1, P1, Q1 and M4.
-4. **Run** (`setup.py`, on the cluster). SCHISM 5.13, depth-averaged, 60 s steps, no density, wind or rivers, wetting and drying, one Manning friction of 0.025 everywhere, 188 days. Nodal factors are left at 1, so that what comes out is each place's own constants and the prediction applies the moon's 18.6 year cycle for its own date.
-5. **Constants** (`harmonics.py`, on the cluster). Hourly levels and currents after the first three days, less the last 15 days, fitted at every mesh point by least squares with sixteen waves: the nine above without M4, and M4, MN4, MS4, 2MN6, M6, 2MS6 and M8. The usual rule asks for 183 days to tell K2 from S2 and P1 from K1; 170 is a little short of it, but the fit is well conditioned (1.5) without noise, so nothing had to be assumed about them.
-6. **The site's file** (`scripts/build_currents.py`). The constants read onto a lattice: 110 m in the lower harbour and entrance, wider elsewhere. Places that dry at any hour of the run are left out, because a current with no water is not a current. Directions are turned from grid north to true north. Waves that nowhere reach 1 cm/s are dropped. Each point's usual peak is stored beside its constants, and the file names a few places ("The run of the tide in the forecast", below).
+3. **Boundary tide** (`eot20.py`). The open edge runs along 6,044,000 N, 1,762,940 E and 6,001,060 N (NZTM), 25 to 30 km from the entrance. Its level is the sum of fourteen waves. Eleven are from EOT20: M2, S2, N2, K2, 2N2, K1, O1, P1, Q1, M4 and T2. Three are waves EOT20 does not carry, MU2, NU2 and L2, made from its larger ones (`infer.py`). Until 5 December 2026 the constants came from runs with the first ten alone; how the other four came to be taken up is in "Waves missing at the boundary", below. Given `ten` as its last argument, `setup.py` writes that first boundary again.
+4. **Run** (`setup.py`, on the cluster). SCHISM 5.13, depth-averaged, 60 s steps, no density, wind or rivers, wetting and drying, one Manning friction of 0.025 everywhere, 369 days. Nodal factors are left at 1, so that what comes out is each place's own constants and the prediction applies the moon's 18.6 year cycle for its own date.
+5. **Constants** (`harmonics.py`, on the cluster). Hourly levels and currents after the first three days, less the last 15 days: 351 days, fitted at every mesh point by least squares with 25 waves. Thirteen are raised by the sun and moon: Q1, O1, P1, K1, 2N2, MU2, N2, NU2, M2, L2, T2, S2 and K2. Twelve are made in shallow water: Mm, MSf, MO3, MK3, MN4, M4, MS4, S4, 2MN6, M6, 2MS6 and M8. Shallow water also makes a wave at MU2's speed and one at L2's (2MS2 and 2MN2); no fit can tell two waves of one speed apart, so they are counted under those names. The closest pair is T2 and S2, one turn apart in a year, which is why the run is a year; the fit is well conditioned (1.6).
+6. **The site's file** (`scripts/build_currents.py`). The constants read onto a lattice: 110 m in the lower harbour and entrance, wider elsewhere. Places that dry at any hour of the run are left out, because a current with no water is not a current. Directions are turned from grid north to true north. Waves that nowhere reach 1 cm/s are dropped: Q1 and S4, which leaves 23. The lattice has 13,421 points with water at every tide, 25 fewer than under the ten-wave boundary: the fuller run's lowest tide at the gauge is 4 cm lower (1.33 m below mean level, against 1.29), so a little more ground dries. Each point's usual peak is stored beside its constants, and the file names a few places ("The run of the tide in the forecast", below).
 7. **Prediction** (`src/breamfish/currents.py`, `harmonic.py`, hourly on the server). The standard library alone. Each local day is one file, written once; `currents.json` says which there are. The browser adds nothing up: it draws what is in the file.
 
-Friction, the depths and the boundary were set before the comparisons below and not changed after them.
+Friction and the depths were set before the comparisons below and not changed after them. The boundary was changed once, on 5 December 2026: four waves were added that the gauge had shown to be missing. Their sizes and timings came from the atlas and the pull of the sun and moon alone; nothing was fitted to the gauge.
 
 ## How it compares
 
-The run of 29 November 2026 (188 days in 2 h 21 min on one 32-core node). The site prints the same figures, from `tide_currents.json`.
+The run of 4 December 2026 (369 days in 4 h 35 min on one 32-core node), with fourteen waves at the open edge, fitted with the 25 waves. The site prints the same figures, from `tide_currents.json`. The constants before it are in the history of this file: a run of 188 days fitted with sixteen waves until 4 December 2026, then for a day a year with the ten-wave boundary fitted with 24.
 
-**Level at Marsden Point**, against waves fitted to the 1984 and 1985 gauge record. Over a year the two differ by 1.5 cm (root mean square), over the sixteen waves.
+**Level at Marsden Point**, against the same 25 waves fitted to the 1984 and 1985 gauge record. Over a year the two differ by 2.3 cm (root mean square). With the ten-wave boundary it was 4.1 cm.
 
 | Wave | Model | Gauge |
 |---|---|---|
-| M2 | 0.884 m, 220.9° | 0.894 m, 221.1° |
-| N2 | 0.179 m, 194.4° | 0.177 m, 197.4° |
-| S2 | 0.132 m, 276.8° | 0.139 m, 278.6° |
-| K1 | 0.070 m, 1.5° | 0.073 m, 358.7° |
-| O1 | 0.021 m, 326.8° | 0.020 m, 328.2° |
-| M4 | 0.010 m, 109.5° | 0.013 m, 147.3° |
+| M2 | 0.883 m, 220.9° | 0.894 m, 221.1° |
+| N2 | 0.180 m, 194.3° | 0.173 m, 197.8° |
+| S2 | 0.132 m, 277.2° | 0.137 m, 279.2° |
+| K1 | 0.070 m, 1.6° | 0.073 m, 358.8° |
+| O1 | 0.021 m, 326.9° | 0.020 m, 328.1° |
+| M4 | 0.010 m, 109.8° | 0.013 m, 147.3° |
+| NU2 | 0.033 m, 196.9° | 0.034 m, 200.4° |
+| MU2 | 0.026 m, 187.9° | 0.024 m, 190.7° |
+| L2 | 0.019 m, 221.9° | 0.026 m, 261.5° |
+| T2 | 0.011 m, 312.7° | 0.011 m, 313.4° |
+| MSf | 0.003 m, 233.0° | 0.017 m, 218.3° |
+| Mm | 0.003 m, 208.0° | 0.007 m, 37.5° |
 
-One degree of M2 is two minutes. M4, the wave shallow water makes, is the worst: the right size to 3 mm, and about 40 minutes early. It is the wave that decides whether the flood or the ebb is the stronger, so that is where a level check says least about currents.
+What the 2.3 cm is made of:
 
-**The last 15 days of the run, held out of the fit.** The constants rebuild the model's own current to 0.03 to 0.05 m/s at the entrance (root mean square) and its level to 0.9 cm. The worst places are shallow edges near Northport and in the upper harbour, up to 0.13 m/s. This tests the fit, not the model.
+- **The sixteen waves of the first fit: 1.6 cm**, as it has been since the first run.
+- **L2** is the worst of the four waves added at the open edge: the right size to 7 mm and 40° early. That was expected ("Waves missing at the boundary", below). NU2, MU2 and T2 are within 3 mm of the gauge's.
+- **MSf and Mm, the two slow waves, are 1.2 cm of it, and the gauge cannot judge them.** A gauge records the weather too. At slow speeds where there is no tide at all, this record has between 0.2 and 1.6 cm (0.9 cm at the middle of sixteen speeds tried). Its 0.7 cm at Mm's speed is inside that, and its 1.7 cm at MSf's is barely outside it.
+
+One degree of M2 is two minutes. M4, the wave shallow water makes, is the worst of the large ones: the right size to 3 mm, and about 40 minutes early. It is the wave that decides whether the flood or the ebb is the stronger, so that is where a level check says least about currents.
+
+**The last 15 days of the run, held out of the fit.** The constants rebuild the model's own current to 0.03 to 0.05 m/s at the entrance (root mean square) and its level at the gauge to 0.6 cm. The worst places are shallow edges near Northport and in the upper harbour, up to 0.15 m/s. This tests the fit, not the model. One fortnight is a small sample: held out a fortnight at a time over the whole year (`scripts/currents/fortnights.py`), the level at the gauge is rebuilt to 0.5 cm and the current off Home Point to 0.032 m/s.
 
 **Speeds, averaged from surface to bottom.** "Ordinary" is the median, over a year, of the fastest in each 12.4 hours. Springs and neaps are the 95th and 5th percentile of the ebb's.
 
 | Place | Fastest in 2026 | Ordinary flood | Ordinary ebb | Springs ebb | Neaps ebb |
 |---|---|---|---|---|---|
-| Off Home Point | 1.34 m/s | 0.61 | 1.03 | 1.29 | 0.71 |
-| Channel off Marsden Point | 1.22 m/s | 0.37 | 0.96 | 1.17 | 0.70 |
-| Off Northport | 1.01 m/s | 0.54 | 0.74 | 0.95 | 0.50 |
+| Off Home Point | 1.44 m/s | 0.60 | 1.02 | 1.36 | 0.68 |
+| Channel off Marsden Point | 1.34 m/s | 0.37 | 0.95 | 1.25 | 0.67 |
+| Off Northport | 1.02 m/s | 0.53 | 0.74 | 0.97 | 0.51 |
 | Middle of Bream Bay | 0.07 m/s | 0.05 | 0.05 | 0.06 | 0.03 |
 
-What has been published ([data-sources.md](data-sources.md)) is 1.1 to 1.3 m/s at springs at Marsden Point, up to 1.5 off Home Point, neaps about half of springs near the port, and an ebb stronger than the flood. The model agrees on Marsden Point and on the ebb, is at or under the top figure off Home Point, and its neaps are more than half of its springs (0.50 to 0.71 against 0.95 to 1.29). Those figures come from other models and one study of the 1980s, at places only roughly the same, so this is a comparison and not a test. The ebb is not stronger everywhere: some places along the edge of the channel, such as about 1 km in from Home Point, have the stronger flood.
+What has been published ([data-sources.md](data-sources.md)) is 1.1 to 1.3 m/s at springs at Marsden Point, up to 1.5 off Home Point, neaps about half of springs near the port, and an ebb stronger than the flood. The model agrees on Marsden Point and on the ebb, is under the top figure off Home Point, and its neaps are about half of its springs (0.51 to 0.68 against 0.97 to 1.36). Those figures come from other models and one study of the 1980s, at places only roughly the same, so this is a comparison and not a test. The ebb is not stronger everywhere: some places along the edge of the channel, such as about 1 km in from Home Point, have the stronger flood.
 
-**Friction.** Two other values were run for four days, for information; neither was kept. 0.020 made the entrance 5 to 7% faster and the level at the gauge a little worse (2.8 cm against 2.3 over those days); 0.030 made it 3 to 8% slower with no change at the gauge. So the gauge cannot choose between 0.025 and 0.030, and the speeds are no better known than that. The head of the harbour is more sensitive (the range near Portland moves between 2.67 and 2.82 m) and has no gauge here to check it.
+The fastest of 2026 is higher than it was under the ten-wave boundary (1.38 m/s off Home Point) and the ordinary tide is not. The added waves make the largest tides larger and the smallest smaller. One of them, L2, is 1.2 to 1.3 times its usual size through 2026 ("What the model will hold at these speeds", below).
 
-**Waves the fit does not have yet.** Since 3 December 2026 `harmonic.py` knows six more waves that shallow water makes: MSf, 2MS2, 2MN2, MO3, MK3 and S4. They are for the next run, which is a year long; the committed constants were fitted without them. 2MS2 is the closest of them to a wave already fitted (2N2), and the usual rule asks for 205 days to tell the two apart. Fitted to the Marsden Point gauge record with the other sixteen, the gauge has 2.4 cm at 2MS2's speed, 2.2 cm at 2MN2's and 1.7 cm at MSf's; the other three are under 4 mm. The sun and moon make waves of their own at the first two speeds (mu2 and L2), and the model's boundary does not carry those.
+**Friction.** The year was run at two other values, a fifth less and a fifth more, for information; neither was kept. All three of these runs had the ten-wave boundary, and each was fitted with 22 of the waves (all but NU2, T2 and Mm). The level is counted over the sixteen waves of the first fit, so that the waves missing at the open edge do not swamp it.
 
-A trial fit of the 188-day run with all 22 (170 days, so short of the 205) shows both things. On the 15 days held out, the level at the gauge is rebuilt to 0.5 cm where the sixteen gave 0.9 cm, and off Northport to 0.4 cm from 1.0 cm; the current off Home Point is no better, at 0.04 m/s. And the model has 0.5 cm at 2MS2's speed and 0.6 cm at 2MN2's, a quarter of the gauge's. Counted over the 22 waves the model's level differs from the gauge's by 3.0 cm (root mean square), not 1.5 cm: about 2 cm each of mu2 and L2 is missing at the boundary. The committed constants are still the sixteen-wave ones.
+| Manning | Level against the gauge | M4 at the gauge (gauge: 1.34 cm) | Usual peak off Home Point | Marsden Point | Northport |
+|---|---|---|---|---|---|
+| 0.020 | 1.92 cm | 1.21 cm, 51 min early | 1.12 m/s (+5.4%) | 1.04 (+5.5%) | 0.80 (+4.0%) |
+| 0.025 | 1.57 cm | 1.01 cm, 39 min early | 1.06 m/s | 0.99 | 0.77 |
+| 0.030 | 1.65 cm | 0.81 cm, 28 min early | 1.00 m/s (-5.9%) | 0.93 (-5.7%) | 0.74 (-3.7%) |
+
+- 0.025 is the closest of the three to the gauge, so it stays.
+- The speeds at the entrance are known no better than about 6% either way, and in the open bay 1 to 2%.
+- Friction alone cannot put M4 right. More of it brings M4's timing closer and takes its size further off; less does the opposite.
+- The forecast calls an hour slack under a quarter of the usual peak. Off Home Point 21.5%, 20.5% and 19.8% of the year is slack at the three values, so friction hardly moves it. In the channel off Marsden Point it is 34.6%, 29.1% and 24.0%, so there it does.
+- The head of the harbour is more sensitive and has no gauge here to check it. In four-day runs of 29 November 2026 the range near Portland moved between 2.67 and 2.82 m.
+
+**How the fit came to 25 waves.** The first fit, of 29 November 2026, had sixteen. On 3 December `harmonic.py` learned six more that shallow water makes: MSf, 2MS2, 2MN2, MO3, MK3 and S4. A trial fit of the 188-day run with all 22 rebuilt the 15 days held out better (the level at the gauge to 0.5 cm, from 0.9 cm). It also showed that the model had 0.5 cm at 2MS2's speed and 0.6 cm at 2MN2's, a quarter of what the gauge has there. The sun and moon raise waves of their own at those two speeds (MU2 and L2), and the model's open edge does not carry them. On 4 December the two were given those names, and NU2 and T2 were added, which makes 24. Mm was added on 5 December ("Taken up all the same, and one more wave", below).
+
+### Waves missing at the boundary, and the rule for taking them up
+
+Written on 4 December 2026, before the run it is about.
+
+A year has now been run with the ten-wave boundary (369 days at Manning 0.025, 351 of them fitted). It says what the trial fit said. The model has 0.5 cm at MU2's speed and 0.6 cm at L2's, all of it made in shallow water, and nothing at NU2's or T2's. The gauge has 2.4 cm, 2.6 cm, 3.4 cm and 1.1 cm. Those four gaps are most of the difference between the model's level and the gauge's.
+
+**What is added.** Four waves that the sun and moon raise.
+
+- **T2**, from EOT20 itself: 1.1 cm along the open edge.
+- **MU2, NU2 and L2**, which EOT20 does not carry. They are made the usual way (Munk and Cartwright 1966, in the straight-line form that [pyTMD](https://github.com/pyTMD/pyTMD) uses, read at commit 67db6bcb47 of 2 December 2026). A wave's constant, divided by the size of the pull that raises it, changes smoothly from one speed to the next. So a small wave is put on the straight line between its two neighbours. Along the open edge that gives MU2 2.6 cm (between 2N2 and N2), NU2 3.2 cm (between N2 and M2) and L2 1.4 cm (between M2 and S2).
+
+Chosen here:
+
+- **Which waves.** Only the waves near twice a day were looked at, because that is where the gauge showed the gap. Every one that the line gives more than 1 cm is in; the smallest the atlas itself carries is T2's 1.1 cm. Lambda2 comes to 0.4 cm and is left out. The atlas's J1, S1 and its long waves are still not used.
+- **MU2 between 2N2 and N2.** pyTMD works from N2, M2 and S2 and reaches MU2 by carrying the line on from M2 through N2. Tried on 2N2, that gives 2.9 cm where the atlas has 2.2 cm. EOT20 has 2N2, so MU2 is taken between its own two neighbours.
+
+**How far the line can be trusted.** Each of these is a wave the atlas has, left out and made from the others (`setup.py` prints the table; means along the open edge).
+
+| Wave | Atlas | Made from | Comes to | Apart |
+|---|---|---|---|---|
+| N2 | 17.3 cm, 187° | 2N2 and M2 | 14.8 cm, 191° | 2.7 cm |
+| 2N2 | 2.2 cm, 167° | N2 and M2, carried on | 2.9 cm, 167° | 0.7 cm |
+| T2 | 1.1 cm, 306° | M2 and S2 | 0.8 cm, 264° | 0.8 cm |
+| K2 | 3.2 cm, 264° | M2 and S2, carried on | 3.3 cm, 282° | 1.0 cm |
+
+On the slow side of M2 the line is out by a sixth to a third of the wave. Those are harder tests than MU2 and NU2 face: N2 was made from waves 0.54 degrees an hour away on either side, and MU2 and NU2 each have a neighbour 0.07 away. Near S2 the line is poor. The sea here answers S2 a third as strongly as M2 (0.43 against 1.33, in the atlas), and T2, right beside S2, is missed by two thirds of its size. **L2 is the doubtful one.** It sits half way between M2 and S2, the longest reach of the three, and nothing here tests it. It is in because this is how it is usually made, and because the rule below can take it out.
+
+**What the model will hold at these speeds.** Shallow water makes 2MS2 at MU2's speed and 2MN2 at L2's, and no fit can tell two waves of one speed apart. From this run on the fit has MU2 and L2 by those names, and what shallow water adds is counted with them: 24 waves, which are the 22 with those two renamed, and NU2 and T2. T2 is 0.041 degrees an hour from S2, one turn in a year, so only a year-long run can hold both (the 24-wave fit over 351 days has a condition of 1.6). The prediction gives MU2 and NU2 the moon's 18.6 year correction as M2 has it. L2's is larger and follows the lunar perigee: its factor runs between 0.6 and 1.3 over 4.4 years, is 1.2 to 1.3 through 2026, and is worked for each day. The shallow-water part at L2's speed gets that factor where it should get about 0.9. At the gauge that part is 0.6 cm, so the error is a quarter of a centimetre.
+
+**The rule.** At the model's point for the Marsden Point gauge, unless said. The new year is set against the ten-wave year at the same friction, both fitted with the same 24 waves, and against the gauge record fitted with the same 24. "Apart" takes a wave's size and timing together: the length of the arrow from one to the other.
+
+1. Each of MU2, NU2 and L2 is closer to the gauge's than the ten-wave year is at that speed (now 2.5 cm, 3.4 cm and 2.5 cm apart). One that is not closer is taken out of the boundary and the year is run again without it.
+2. Over the 24 waves, the level differs from the gauge's by less than the ten-wave year's (now 4.0 cm, root mean square).
+3. Over the sixteen older waves, it is no more than 0.1 cm worse (now 1.6 cm).
+4. The 15 days held out are rebuilt no worse: the level at the gauge by no more than 0.1 cm (now 0.5 cm), the current off Home Point by no more than 0.005 m/s (now 0.040).
+
+If 2, 3 or 4 fails with the waves that pass 1, the site's file is rebuilt from the ten-wave year. M4's size and timing are reported and decide nothing. The figures marked "now" are from the ten-wave year as first fitted, with 22 waves; it is being fitted again with the 24, and those are the figures that count.
+
+**What is expected**, by rough arithmetic before the run: each made wave grows and is delayed in the harbour as its neighbours are (about 4% and 7°), and adds to what shallow water already makes there. That puts MU2 about 0.3 cm from the gauge's, NU2 about 0.2 cm and L2 about 1.6 cm. So L2 is expected to pass the rule and still be a poor match. The gauge's wave at L2's speed is as large for its pull as M2 and timed nearer S2 than M2, which is not what a smooth answer gives: most of it is likely made in shallow water, more of it than the model makes.
+
+**What this does not test.** The gauge is what showed the gap, so a smaller gap at the gauge is no independent proof. What it does test is the size and timing of the made waves. Those came from the atlas and the pull alone: nothing was fitted to the gauge. The gauge's own L2 is uncertain by a few millimetres, because L2's factor went between 0.66 and 1.07 through the gauge's months (fitted as 2MN2 it has 2.2 cm, as L2 2.6 cm). And no current was measured, as before.
+
+### What the run showed: by the rule, not taken up
+
+4 December 2026. The year with fourteen waves at the open edge ran in 4 h 35 min. Both years were fitted with the 24 waves, and `scripts/currents/compare.py` prints what the rule asks for. The ten-wave year fitted with the 24 gave the same figures as with the 22, so the figures marked "now" above stand.
+
+| Test | Ten-wave year | Fourteen-wave year | |
+|---|---|---|---|
+| 1. MU2, from the gauge's | 2.45 cm | 0.27 cm | passes |
+| 1. NU2, from the gauge's | 3.39 cm | 0.21 cm | passes |
+| 1. L2, from the gauge's | 2.50 cm | 1.65 cm | passes |
+| 2. Level over the 24 waves | 4.01 cm | 2.23 cm | passes |
+| 3. Level over the sixteen older waves | 1.57 cm | 1.59 cm | passes: 0.02 cm worse, 0.1 allowed |
+| 4. Last 15 days, level at the gauge | 0.51 cm | 0.65 cm | **fails**: 0.14 cm worse, 0.1 allowed |
+| 4. Last 15 days, current off Home Point | 0.040 m/s | 0.046 m/s | **fails**: 0.006 worse, 0.005 allowed |
+
+The made waves came out as the arithmetic before the run said they would: 0.3, 0.2 and 1.6 cm from the gauge's were expected. T2, from the atlas, is 0.03 cm from the gauge's. M4 did not move (1.00 cm, 39 minutes early). The usual peak at the entrance is 1.3 to 1.7% lower with the fourteen (off Home Point 1.046 m/s against 1.063).
+
+Test 4 fails, so by the rule the site's file is rebuilt from the ten-wave year. It was, on 4 December, fitted with the 24 waves. With that file the four waves stayed missing from the site's tide, and the model's level differed from the gauge's by 4.0 cm.
+
+**What was looked at afterwards.** This was done after the result was known, so it decides nothing. It is here for whoever looks at the rule again.
+
+- *The fit is not worse over the year.* Over the 351 days fitted, the 24 waves leave 0.53 cm of the ten-wave year's level at the gauge and 0.55 cm of the fourteen-wave year's; of the current off Home Point, 0.041 and 0.040 m/s.
+- *The last 15 days are one fortnight of 24.* `scripts/currents/fortnights.py` holds out each 15 days of the run in turn and rebuilds it from the rest. Over all 24 the level at the gauge is rebuilt to 0.54 cm in the ten-wave year and 0.58 cm in the fourteen-wave year, and the current off Home Point to 0.042 and 0.041 m/s. The fourteen-wave year is the worse by more than the rule allows in 3 of the 24 for the level and 2 of the 24 for the current. The rule's fortnight is one of them both times, and for the current it is the worst of the 24. The difference swings slowly, about twice a year.
+- *What both fits lack most* is a wave at 0.544 degrees an hour, once in 27.6 days: the beat of M2 and N2, which shallow water turns into a slow change of level and of the mean current. It is 0.4 cm of level at the gauge and 0.04 m/s of current off Home Point in both years, and `harmonic.py` does not know it. Fitted as one more wave it brings the current off Home Point, held out fortnight by fortnight, from 0.042 to 0.032 m/s. Not done here.
+
+So test 4, as written, asked one fortnight to speak for the year, and that fortnight was an unlucky one for the fuller boundary. Whether to set the rule's verdict aside is the site owner's call, not this document's.
+
+### Taken up all the same, and one more wave
+
+5 December 2026. The site's owner read the table above and what was looked at afterwards, and decided to take the fuller boundary up: the rule's verdict on test 4 is set aside. That is the owner's judgement, not something the rule gave. The site's file is to be rebuilt from the fourteen-wave year.
+
+**Mm goes into the fit at the same time.** It is the wave both fits lacked most: the beat of M2 and N2, once in 27.55 days. `harmonic.py` now knows it as a shallow-water wave, M2 less N2, the way MSf is S2 less M2. Its speed is the one tabulated for the moon's monthly wave (0.5443747 degrees an hour, NOAA's list, read 5 December 2026); the moon's own wave at that speed is not at the model's open edge.
+
+How it is checked, written before the fourteen-wave year was fitted with it: Mm stays if, held out a fortnight at a time over the whole year (`fortnights.py`), the level at the gauge and the current off Home Point are both rebuilt better with the 25 waves than with the 24. This is not a blind test. A trial with a plain wave of that speed had already been seen to bring the current off Home Point from 0.042 to 0.032 m/s; the check is that the real code does the same.
+
+**What came of it.** Both years were fitted again with the 25 waves.
+
+- *Mm stays.* Held out a fortnight at a time, the fourteen-wave year's level at the gauge is rebuilt to 0.52 cm with the 25 waves, from 0.58 cm with the 24, and its current off Home Point to 0.032 m/s, from 0.041. The ten-wave year does the same (0.54 to 0.47 cm, 0.042 to 0.032 m/s).
+- *The gauge cannot say whether the model's Mm is right.* At the gauge the model has 0.3 cm of it and the record 0.7 cm, nearly opposite in timing. But the record has as much as that at slow speeds where there is no tide ("How it compares"). Mm is in the fit because the model makes it, in the way it makes MSf, and because without it the constants leave out 0.04 m/s of the model's current off Home Point. No measurement here checks it.
+- *The fuller boundary is still the worse rebuilt, by a little.* With the 25 waves the last 15 days are rebuilt to 0.59 cm at the gauge and 0.039 m/s off Home Point; the ten-wave year's to 0.46 cm and 0.034 m/s. Over all 24 fortnights it is 0.52 against 0.47 cm for the level, and 0.032 m/s for the current in both. What it gains is the level against the gauge: 2.3 cm in place of 4.1 cm.
+- *The site's file* now holds 23 waves at 13,421 points and is 0.93 MB.
 
 ## The run of the tide in the forecast
 
 Since 3 December 2026 the panel gives the tidal current at one named place for each area of the forecast, hour by hour, and the best hours named beside each day leave slack water out. On trial, like the layer. `src/breamfish/tiderun.py` makes it; the limits are `config.TIDE_RUN`.
 
-**Usual peak.** For every point of the lattice: the median, over a year of quarter hours, of the fastest current in each tide of 12.4 hours, flood or ebb. It is worked out from the constants as stored, with the moon's 18.6 year cycle left at its middle, so it belongs to no one year. That is why Home Point's is 1.06 m/s here and 1.03 in the table above, which is for 2026 and for the model's own nearest point.
+**Usual peak.** For every point of the lattice: the median, over a year of quarter hours, of the fastest current in each tide of 12.4 hours, flood or ebb. It is worked out from the constants as stored, with the moon's 18.6 year cycle left at its middle, so it belongs to no one year. That is why Home Point's is 1.03 m/s here and 1.02 in the table above, which is for 2026 and for the model's own nearest point.
 
 **An hour** is the average of the current at four moments, a quarter of an hour apart, from half an hour before to half an hour after. So an hour that holds the turn of the tide comes out slow, though slack water is short. Its speed is the average of the speeds. Its direction is where the water went on the whole.
 
 **Share and class.** The hour's speed over the place's usual peak is its share. Under 0.25 the hour is slack: the site owner's rule, from fishing here ("under about a quarter of the place's usual peak"). From 0.5 it is running; between the two it is moving. The 0.5 was chosen here. Flood or ebb is which way the water went along the flood's bearing, and the flood's bearing is the way the water goes, on the whole, while the level at Marsden Point rises.
 
-**Not rated.** A place whose usual peak is under 0.2 knots (about 0.1 m/s) is not rated, because there wind and ocean currents are often the larger part ("What it leaves out"). Chosen here. 6,326 of the lattice's 13,446 points pass it: the harbour, the entrance and a little way out. The open bay does not.
+**Not rated.** A place whose usual peak is under 0.2 knots (about 0.1 m/s) is not rated, because there wind and ocean currents are often the larger part ("What it leaves out"). Chosen here. 6,273 of the lattice's 13,421 points pass it: the harbour, the entrance and a little way out. The open bay does not.
 
 | Place | Stands for | Usual peak | The flood runs to | Rated |
 |---|---|---|---|---|
-| Off Home Point, in the channel | Harbour entrance and Urquharts Bay | 1.06 m/s (2.1 kn) | 350° | yes |
-| The channel off Marsden Point | | 0.99 m/s (1.9 kn) | 294° | yes |
-| Off Northport | | 0.81 m/s (1.6 kn) | 297° | yes |
+| Off Home Point, in the channel | Harbour entrance and Urquharts Bay | 1.03 m/s (2.0 kn) | 350° | yes |
+| The channel off Marsden Point | | 0.98 m/s (1.9 kn) | 294° | yes |
+| Off Northport | | 0.80 m/s (1.6 kn) | 297° | yes |
 | The middle of Bream Bay | Inner bay | 0.05 m/s (0.1 kn) | 233° | no |
 | The outer bay, north of the Hen | Outer bay | 0.08 m/s (0.15 kn) | 231° | no |
 
@@ -78,9 +185,9 @@ So of the three areas only the entrance has its tide rated. For the other two th
 
 **The best hours of a day** (`conditions.best_window`) are the longest run of daylight hours still to come that are rated good for comfort with the tide not slack; failing that, fair. Only if the tide is slack through every such hour is comfort taken alone, and the panel says so. This moved from the browser to the pipeline: the browser only words it.
 
-**Wind against tide.** The comfort rating lowers an hour at the entrance when wind or waves meet a strong ebb. The ebb used to be judged from the level alone (falling 0.25 m an hour or faster). Now a modelled ebb at half its usual peak or more counts too. Either is enough, so the model can add the warning but cannot take it away. In the week of 3 December 2026 the level marked 60 hours as a strong ebb and the model 61, 51 of them the same.
+**Wind against tide.** The comfort rating lowers an hour at the entrance when wind or waves meet a strong ebb. The ebb used to be judged from the level alone (falling 0.25 m an hour or faster). Now a modelled ebb at half its usual peak or more counts too. Either is enough, so the model can add the warning but cannot take it away. In the week of 3 December 2026, with the constants of that day, the level marked 60 hours as a strong ebb and the model 61, 51 of them the same.
 
-**What was looked at.** On a spring day (27 December 2026) and a neap day (19 December) the hours the panel calls slack off Home Point are the hours that hold the turns of the modelled current, every one. In the week of 3 December 44 of 192 hours there are slack, 65 moving and 83 running.
+**What was looked at.** On a spring day (27 December 2026) and a neap day (19 December) every hour that holds a turn of the modelled current off Home Point is one the panel calls slack. On the spring day those are the only slack hours; on the neap day two more hours, each beside a turn, are slack too. In the week of 3 December 39 of 192 hours there are slack, 70 moving and 83 running. Counted again on 5 December 2026 with the constants from the fuller boundary: the first constants gave 44, 65 and 83.
 
 **What is not known.**
 
@@ -102,12 +209,13 @@ So of the three areas only the entrance has its tide rated. For the other two th
 uv run --group dev python scripts/currents/bathymetry.py           # needs data/seabed/raw/
 uv run --with gmsh --with shapely python scripts/currents/mesh.py
 uv run --with netCDF4 python scripts/currents/eot20.py ocean_tides.zip
-uv run python scripts/currents/setup.py 30 188 0.025               # tasks, days, friction
+uv run python scripts/currents/setup.py 30 369 0.025               # tasks, days, friction; `ten` after them writes the first boundary
 ```
 
 Copy `data/currents/run/` to the cluster and run it ("The tide model" in the cluster repository's runbook), then `harmonics.py` there, then:
 
 ```bash
+uv run python scripts/currents/compare.py new=data/currents/constants.npz   # against the gauge; more than one file to compare runs
 uv run python scripts/currents/check.py data/currents/constants.npz data/currents/about.json
 uv run python scripts/build_currents.py data/currents/constants.npz data/currents/about.json
 ```

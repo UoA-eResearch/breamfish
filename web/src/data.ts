@@ -370,6 +370,8 @@ export interface CurrentsIndex {
   sources?: { label: string; url: string; licence: string }[];
   check?: {
     level_rms_m: number;
+    /** A sentence on what most of that difference is, when one thing is. Empty or missing otherwise. */
+    level_note?: string;
     level_held_out_rms_m: number;
     gauge: string;
     gauge_source: string;
