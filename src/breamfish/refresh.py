@@ -4,7 +4,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from breamfish import currents, publish, tiderun
+from breamfish import aerial, currents, publish, tiderun
 from breamfish.sources import cluster_boats, cluster_wind, linz_tides, openmeteo
 
 
@@ -73,6 +73,11 @@ def run(data_dir: Path, get, now=None) -> int:
         sources.append(("cluster_wind", "Our own 1 km wind forecast", fine))
     if boats is not None:
         sources.append(("cluster_boats", "Boats in 3 m pictures", boats))
+    # The aerial photo's archive has its own command and timer (aerial.py). Here it is
+    # only reported, from what that command left, so status.json says how it stands.
+    photo = aerial.status(data_dir)  # None unless an address is configured
+    if photo is not None:
+        sources.append(("cluster_aerial", "Aerial photo archive", photo))
     for source_id, _, result in sources:
         log(summary(source_id, result))
 
@@ -122,6 +127,8 @@ def run(data_dir: Path, get, now=None) -> int:
             currents.publish_into(published_dir, constants, hours, now)
         except (OSError, ValueError, KeyError) as error:
             log(f"currents.json left as it was: {error}")
-    status = publish.build_status(now, sources, optional=("cluster_wind", "cluster_boats"))
+    status = publish.build_status(
+        now, sources, optional=("cluster_wind", "cluster_boats", "cluster_aerial")
+    )
     publish.write_json(published_dir / "status.json", status)
     return 0 if forecast["data"] is not None else 1

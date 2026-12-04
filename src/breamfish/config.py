@@ -109,6 +109,23 @@ PLANET_BOATS_STAGES = {
 PLANET_BOATS_MIN_PASSES = 3
 PLANET_BOATS_BREAKS = (0.25, 0.5, 1.0, 2.0)
 
+# The aerial photo: an archive of map tiles, too large to commit, built once on the
+# cluster and published there beside a manifest. Optional. The manifest's address
+# arrives in this environment variable; without it the source does not exist. See
+# aerial.py.
+AERIAL_ENV = "BREAMFISH_AERIAL_URL"
+# Where the page asks for the archive. nginx serves it from the data directory's aerial/.
+AERIAL_PATH = "/aerial/"
+# A manifest is a few kilobytes; a longer one is not a manifest.
+AERIAL_MANIFEST_MAX_BYTES = 256 * 1024
+# The whole frame at the map's finest zoom is under a third of this. A manifest that
+# asks for more is wrong, and is refused before anything is fetched.
+AERIAL_MAX_BYTES = 1024**3
+# Room left on the disk after an archive is fetched, for everything else the server writes.
+AERIAL_KEEP_FREE_BYTES = 1024**3
+# Seconds without a byte before a fetch gives up.
+AERIAL_TIMEOUT_S = 60
+
 # One file per calendar year. Times in it are New Zealand local time.
 TIDE_URL = (
     "https://static.charts.linz.govt.nz/tide-tables/maj-ports/csv/Marsden%20Point%20{year}.csv"

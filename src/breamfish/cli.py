@@ -1,11 +1,12 @@
-"""Command line: `breamfish refresh [--data-dir DIR]` and `breamfish version`."""
+"""Command line: `breamfish refresh`, `breamfish aerial` (each with `--data-dir DIR`) and
+`breamfish version`."""
 
 import argparse
 import os
 from functools import partial
 from pathlib import Path
 
-from breamfish import __version__, refresh
+from breamfish import __version__, aerial, refresh
 from breamfish.sources import fetch
 
 
@@ -25,12 +26,20 @@ def main(argv: list[str] | None = None) -> int:
     refresh_parser.add_argument(
         "--data-dir", type=Path, help="where cache/ and published/ live (default: ./data)"
     )
+    aerial_parser = commands.add_parser(
+        "aerial", help="fetch the aerial photo's tile archive if the cluster has a newer one"
+    )
+    aerial_parser.add_argument(
+        "--data-dir", type=Path, help="where aerial/, cache/ and published/ live (default: ./data)"
+    )
     commands.add_parser("version", help="print the version")
     args = parser.parse_args(argv)
 
     if args.command == "version":
         print(__version__)
         return 0
+    if args.command == "aerial":
+        return aerial.run(data_dir_from(args.data_dir))
 
     with fetch.make_client() as client:
         return refresh.run(data_dir_from(args.data_dir), partial(fetch.http_get, client))

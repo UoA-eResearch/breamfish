@@ -532,3 +532,45 @@ export interface ImageryManifest {
   /** How it was made; for the record, not drawn. */
   method: Record<string, unknown>;
 }
+
+/**
+ * /data/aerial.json: the aerial photo the map can show, where the server has it. The
+ * archive is too large to commit: scripts/build_aerial.py makes it and its manifest on the
+ * cluster, and `breamfish aerial` (src/breamfish/aerial.py) fetches the archive, checks it,
+ * and publishes this, the manifest's checked fields with the archive's address added.
+ * Change all three together. With no file there is no aerial photo. On trial.
+ */
+export interface AerialManifest {
+  schema: 1;
+  built: string;
+  on_trial: boolean;
+  label: string;
+  /** The first and last day the survey was flown, UTC. The source gives no day for a sheet. */
+  flown: [string, string];
+  /** LINZ's wording for a web application; on the map whenever the photo shows, linked to credit_url. */
+  credit: string;
+  credit_url: string;
+  licence: string;
+  /** Who licenses the photographs, as LINZ's catalogue names them. Shown beside the credit. */
+  licensor: string;
+  note: string;
+  /** West, south, east, north, in degrees. */
+  bounds: [number, number, number, number];
+  /** A tile's pixel on the ground at the finest zoom. */
+  pixel_m: number;
+  archive: {
+    /** A PMTiles archive on this site, served from the server's data directory. */
+    url: string;
+    file: string;
+    /** The start of the SHA-256, and part of the file's name: a new build is a new address. */
+    version: string;
+    sha256: string;
+    bytes: number;
+    tiles: number;
+    min_zoom: number;
+    max_zoom: number;
+    tile_px: number;
+    format: string;
+  };
+  source: { name: string };
+}
