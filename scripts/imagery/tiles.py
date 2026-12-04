@@ -38,11 +38,12 @@ def has_picture(tile: np.ndarray) -> np.ndarray:
     return (tile != tone.NO_PICTURE).any(axis=0)
 
 
-def finest(picture: np.ndarray, transform, crs, zoom: int) -> dict:
+def finest(picture: np.ndarray, transform, crs, zoom: int, within=None) -> dict:
     """A stretched picture on its own grid, as tiles at one zoom: {(x, y): tile}.
 
     Resampled with a cubic kernel, a few tiles at a time, each from the part of the
-    picture under it.
+    picture under it. within, (x0, y0, x1, y1) with the last two exclusive, keeps to
+    those tiles: for a picture too large to hold at once, done a part at a time.
     """
     from rasterio.transform import array_bounds, from_origin
     from rasterio.warp import Resampling, reproject, transform_bounds
@@ -52,6 +53,9 @@ def finest(picture: np.ndarray, transform, crs, zoom: int) -> dict:
     _, rows, cols = picture.shape
     box = transform_bounds(crs, WEB_MERCATOR, *array_bounds(rows, cols, transform), densify_pts=101)
     x0, y0, x1, y1 = tile_range(zoom, *box)
+    if within is not None:
+        x0, y0 = max(x0, within[0]), max(y0, within[1])
+        x1, y1 = min(x1, within[2]), min(y1, within[3])
     size = tile_size_m(zoom)
     margin = 4  # source pixels kept around the part of the picture a chunk needs
     tiles = {}

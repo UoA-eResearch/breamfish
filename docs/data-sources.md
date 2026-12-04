@@ -84,6 +84,21 @@ Things to know about it:
 - **The site does not depend on Planet.** The tiles are static files on this site. The browser never calls Planet.
 - **Nothing is worked out from the picture.** It is shown, and that is all.
 
+## On trial: the aerial photo
+
+The second choice under the map's Photo switch, shown only when the server has its archive. How it is made, how it reaches the map and what it cannot tell you: [imagery.md](imagery.md#the-aerial-photo).
+
+| Source | Used for | Access | Licence and attribution |
+|---|---|---|---|
+| [Northland 0.3m Rural Aerial Photos (2023-2025)](https://nz-imagery.s3-ap-southeast-2.amazonaws.com/northland/northland_2023-2024_0.3m/rgb/2193/collection.json), in [LINZ's public imagery catalogue](https://registry.opendata.aws/nz-imagery/): the 109 sheets of 1,904 that touch the site's frame, flown between November 2023 and March 2025 | A photograph of the shore, the harbour and the islands, as map tiles at about 1 m to a pixel | Read once by `scripts/build_aerial.py` from the public files on AWS, no key. The archive of tiles (134.9 MB) is not committed: it is published from the cluster and fetched by the server with `breamfish aerial` | CC BY 4.0, as the catalogue says (read 4 December 2026). Hosted and processed by LINZ, made by Landpro, licensed by the National Institute of Water and Atmospheric Research. Credit on the map while the layer is on, in LINZ's [own wording](https://www.linz.govt.nz/products-services/data/licensing-and-using-data/attributing-elevation-or-aerial-imagery-data) for a web application and linked to that page: "Sourced from LINZ. CC BY 4.0". The long form, with the licensor, is in About |
+
+Things to know about it:
+
+- **The licence and the credit were read from the source**, not remembered: the licence and the licensor from the survey's own catalogue entry, the wording from LINZ's attribution page, which names the same licensor for this survey. The build stops if the catalogue ever says otherwise.
+- **The site does not depend on LINZ, AWS or the cluster for it.** The tiles are one file on this site's own server. If it is not there, the Photo switch offers the satellite picture alone.
+- **It is the only layer that is not in the repository.** Everything else the map draws is committed or published hourly. This one is fetched by the server once a day from an address in `BREAMFISH_AERIAL_URL`, checked against its size and SHA-256, and listed in `status.json` as `cluster_aerial`, optional.
+- **Nothing is worked out from the photo.** It is shown, and that is all.
+
 ## In use (stage 1, the seabed layers)
 
 These are fetched once by `scripts/build_seabed.py` on a development machine, not by the server. The grids built from them are committed under `web/public/seabed/`. Method and datum handling are in [seabed.md](seabed.md); the numbers for the committed build are in [seabed-report.md](seabed-report.md). All were fetched on 26 November 2026.
