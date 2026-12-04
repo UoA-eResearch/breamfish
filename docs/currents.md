@@ -139,6 +139,14 @@ Test 4 fails, so by the rule the site's file is rebuilt from the ten-wave year, 
 
 So test 4, as written, asked one fortnight to speak for the year, and that fortnight was an unlucky one for the fuller boundary. Whether to set the rule's verdict aside is the site owner's call, not this document's.
 
+### Taken up all the same, and one more wave
+
+5 December 2026. The site's owner read the table above and what was looked at afterwards, and decided to take the fuller boundary up: the rule's verdict on test 4 is set aside. That is the owner's judgement, not something the rule gave. The site's file is to be rebuilt from the fourteen-wave year.
+
+**Mm goes into the fit at the same time.** It is the wave both fits lacked most: the beat of M2 and N2, once in 27.55 days. `harmonic.py` now knows it as a shallow-water wave, M2 less N2, the way MSf is S2 less M2. Its speed is the one tabulated for the moon's monthly wave (0.5443747 degrees an hour, NOAA's list, read 5 December 2026); the moon's own wave at that speed is not at the model's open edge.
+
+How it is checked, written before the fourteen-wave year was fitted with it: Mm stays if, held out a fortnight at a time over the whole year (`fortnights.py`), the level at the gauge and the current off Home Point are both rebuilt better with the 25 waves than with the 24. This is not a blind test. A trial with a plain wave of that speed had already been seen to bring the current off Home Point from 0.042 to 0.032 m/s; the check is that the real code does the same.
+
 ## The run of the tide in the forecast
 
 Since 3 December 2026 the panel gives the tidal current at one named place for each area of the forecast, hour by hour, and the best hours named beside each day leave slack water out. On trial, like the layer. `src/breamfish/tiderun.py` makes it; the limits are `config.TIDE_RUN`.

@@ -9,8 +9,10 @@ from breamfish import harmonic
 
 # Degrees an hour, as tabulated (for example NOAA's list of harmonic constituents). MU2,
 # NU2, L2 and T2 are as NOAA's station list gave them on 4 December 2026
-# (api.tidesandcurrents.noaa.gov, station 9410170), to the six places printed there.
+# (api.tidesandcurrents.noaa.gov, station 9410170), to the six places printed there, and
+# Mm as it gave it on 5 December 2026.
 TABULATED = {
+    "Mm": 0.5443747,
     "Q1": 13.3986609,
     "O1": 13.9430356,
     "P1": 14.9589314,
@@ -160,6 +162,21 @@ def test_a_wave_taken_away_keeps_its_share_of_the_nodal_factor():
     assert fm != pytest.approx(1.0, abs=0.01)
     assert f == pytest.approx(fm**2 * fn)
     assert math.isclose((2 * m2 - n2 - angle + 180) % 360 - 180, 0.0, abs_tol=1e-9)
+
+
+def test_the_monthly_wave_is_m2_less_n2():
+    t = datetime(2026, 5, 4, 3, 2, 1, tzinfo=UTC)
+    fm, m2 = harmonic.argument("M2", t)
+    fn, n2 = harmonic.argument("N2", t)
+    f, angle = harmonic.argument("Mm", t)
+    assert f == pytest.approx(fm * fn)
+    assert math.isclose((m2 - n2 - angle + 180) % 360 - 180, 0.0, abs_tol=1e-9)
+    # Its angle is the moon's distance round from its perigee, less nothing for the node:
+    # M2's and N2's nodal angles are the same and cancel.
+    _, s, _, p, _, _ = harmonic.astronomy(t)
+    assert math.isclose((s - p - angle + 180) % 360 - 180, 0.0, abs_tol=1e-9)
+    # Perigee to perigee: 27.55 days.
+    assert 360 / harmonic.speed("Mm") / 24 == pytest.approx(27.555, abs=0.001)
 
 
 def test_the_fortnightly_wave_is_s2_less_m2():

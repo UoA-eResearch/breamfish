@@ -40,8 +40,12 @@ PRIMARY = {
     "K2": ((2, 0, 2, 0, 0), 0.0, "K2"),
 }
 # Waves made in shallow water, where the ones above work on each other: each is a sum of
-# them, or one taken from another (2MS2 is twice M2 less S2).
+# them, or one taken from another (2MS2 is twice M2 less S2). Mm is the beat of M2 and N2,
+# once in 27.55 days, as MSf is the beat of S2 and M2. The moon raises a small wave of
+# its own at Mm's speed; here it is taken as the shallow-water one, which is what the
+# tide model makes, and its nodal factor follows from its parts.
 COMPOUND = {
+    "Mm": {"M2": 1, "N2": -1},
     "MSf": {"S2": 1, "M2": -1},
     "2MS2": {"M2": 2, "S2": -1},
     "2MN2": {"M2": 2, "N2": -1},
