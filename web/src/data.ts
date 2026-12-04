@@ -411,6 +411,76 @@ export interface BoatsManifest {
   limits: string[];
 }
 
+/** Which boats the count from 3 m pictures shows: those at rest, or those under way. */
+export type PlanetBoatGroup = "rest" | "under_way";
+
+/**
+ * /data/boats_planet.json, written by publish.build_planet_boats from the count the
+ * cluster's monthly job publishes (scripts/planet_monthly.py). Optional and on trial:
+ * with no address configured on the server the file does not exist, and status.json
+ * does not list "cluster_boats". Change both sides together.
+ *
+ * It holds where boats were when a satellite passed, never where fish are. The corners
+ * of the 1 km squares are the only positions in it.
+ */
+export interface PlanetBoats {
+  schema: 1;
+  generated_at: string;
+  fetched_at: string;
+  /** When the cluster's job last ran. */
+  made: string;
+  /** After this the job has plainly stopped and the layer is not shown. */
+  show_until: string;
+  on_trial: boolean;
+  label: string;
+  square_m: number;
+  first_pass: string;
+  last_pass: string;
+  weekend_passes: number;
+  /** The stages of the tide passes are sorted into, in the order of every by_stage list. */
+  stages: { id: string; label: string; passes: number }[];
+  turn_hours: number;
+  groups: { id: PlanetBoatGroup; label: string; boats: number; boats_per_pass: number }[];
+  passes: {
+    t: string;
+    day: string;
+    weekend: boolean;
+    stage: string;
+    height_m: number;
+    clear: number;
+    squares_seen: number;
+    rest: number;
+    under_way: number;
+  }[];
+  /** A square clear on fewer passes than this has no band. */
+  min_passes: number;
+  bands: { breaks_per_pass: number[]; labels: string[]; too_few: string };
+  squares: {
+    /** Four corners, each [longitude, latitude]. */
+    ring: [number, number][];
+    /** The Sentinel-2 count marks something fixed here: moorings, a rock or a buoy. */
+    fixed: boolean;
+    /** Passes on which the square was clear. */
+    seen: number;
+    rest: number;
+    under_way: number;
+    /** 0 seen and no boat, 1 to 5 by boats a clear pass, null too few passes to say. */
+    rest_band: number | null;
+    under_way_band: number | null;
+    by_stage: { seen: number[]; rest: number[]; under_way: number[] };
+  }[];
+  fixed_squares: number;
+  check: { kept: number; boats: number; not_boats: number; cannot_tell: number; days: number; judged_by: string; note: string };
+  source: { name: string; licence: string };
+  /** The line Planet's terms ask for beside what is made from its pictures. */
+  credit: string;
+  credit_url: string;
+  citation: string;
+  note: string;
+  how: string;
+  limits: string[];
+}
+
 export async function loadJson<T>(path: string): Promise<T> {
   const response = await fetch(path, { cache: "no-cache" });
   if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
@@ -461,4 +531,46 @@ export interface ImageryManifest {
   };
   /** How it was made; for the record, not drawn. */
   method: Record<string, unknown>;
+}
+
+/**
+ * /data/aerial.json: the aerial photo the map can show, where the server has it. The
+ * archive is too large to commit: scripts/build_aerial.py makes it and its manifest on the
+ * cluster, and `breamfish aerial` (src/breamfish/aerial.py) fetches the archive, checks it,
+ * and publishes this, the manifest's checked fields with the archive's address added.
+ * Change all three together. With no file there is no aerial photo. On trial.
+ */
+export interface AerialManifest {
+  schema: 1;
+  built: string;
+  on_trial: boolean;
+  label: string;
+  /** The first and last day the survey was flown, UTC. The source gives no day for a sheet. */
+  flown: [string, string];
+  /** LINZ's wording for a web application; on the map whenever the photo shows, linked to credit_url. */
+  credit: string;
+  credit_url: string;
+  licence: string;
+  /** Who licenses the photographs, as LINZ's catalogue names them. Shown beside the credit. */
+  licensor: string;
+  note: string;
+  /** West, south, east, north, in degrees. */
+  bounds: [number, number, number, number];
+  /** A tile's pixel on the ground at the finest zoom. */
+  pixel_m: number;
+  archive: {
+    /** A PMTiles archive on this site, served from the server's data directory. */
+    url: string;
+    file: string;
+    /** The start of the SHA-256, and part of the file's name: a new build is a new address. */
+    version: string;
+    sha256: string;
+    bytes: number;
+    tiles: number;
+    min_zoom: number;
+    max_zoom: number;
+    tile_px: number;
+    format: string;
+  };
+  source: { name: string };
 }

@@ -1,7 +1,7 @@
 // The map: a self-hosted OpenStreetMap basemap of the bay, the snapper habitat
 // index, the seabed layers (depth, how sure the depth is, bottom type, rough
-// ground, contours), boats seen from space, shaded relief where the depth was measured, a satellite
-// picture of one day, the forecast
+// ground, contours), boats seen from space, shaded relief where the depth was measured, a photo
+// (the aerial survey, or a satellite picture of one day), the forecast
 // wind drawn moving, the no-take marine reserve, boat ramps, and one tappable
 // marker per forecast zone.
 
@@ -14,7 +14,8 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { Protocol } from "pmtiles";
 import { comfortClass } from "./comfort";
-import { loadJson, type BoatGroup, type BoatsManifest, type ImageryManifest, type ReliefArchive, type SeabedManifest, type Season, type Style, type VectorField } from "./data";
+import { loadJson, type AerialManifest, type BoatGroup, type BoatsManifest, type ImageryManifest, type PlanetBoatGroup, type PlanetBoats, type ReliefArchive, type SeabedManifest, type Season, type Style, type VectorField } from "./data";
+import { TOO_FEW, creditLink, describeLayer, describeSquare, squaresGeoJson } from "./planetboats";
 import { compass } from "./comfort";
 import type { Currents } from "./currents";
 import { CURRENT_LOOK, FlowLayer, type FlowLook, WIND_LOOK } from "./flow";
@@ -22,7 +23,7 @@ import { Habitat, type HabitatPoint } from "./habitat";
 import type { Rgba } from "./paint";
 import { BOTTOM_COLOUR, DEPTH_BANDS, Seabed, type Overlay, type SeabedPoint } from "./seabed";
 import { store, stored } from "./storage";
-import { fmtDate, fmtTime } from "./time";
+import { fmtDate, fmtMonth, fmtTime } from "./time";
 
 /** The study area: Bream Head to Bream Tail, out to the Hen and Chickens. */
 const BAY: [[number, number], [number, number]] = [
@@ -64,10 +65,13 @@ function firstLabel(all: maplibregl.LayerSpecification[]): string | undefined {
   return all.find((layer) => layer.type === "symbol")?.id;
 }
 
-type OverlayChoice = Overlay | "snapper" | "boats" | "none";
+type OverlayChoice = Overlay | "snapper" | "boats" | "planet" | "none";
 const OVERLAYS: { id: OverlayChoice; label: string }[] = [
   { id: "snapper", label: "Snapper habitat" },
   { id: "boats", label: "Boats seen from space" },
+  // Boats counted in PlanetScope pictures by the cluster's monthly job. Offered only
+  // while the server publishes that count (planetboats.ts).
+  { id: "planet", label: "Boats in 3 m pictures (on trial)" },
   { id: "depth", label: "Depth" },
   { id: "quality", label: "How sure the depth is" },
   { id: "bottom", label: "Bottom type" },
@@ -90,6 +94,18 @@ const BOAT_GROUPS: { id: BoatGroup; label: string }[] = [
 ];
 /** The boat layer's fill, as laid over the water. */
 const BOATS_OPACITY = 0.8;
+
+/** A photograph the map can lay under its names: the aerial survey, or the satellite's one day. */
+type PhotoChoice = "aerial" | "satellite";
+interface Photo {
+  id: PhotoChoice;
+  /** The map source and layer it is drawn as. */
+  layer: string;
+  label: string;
+  archive: { url: string; version: string; tile_px: number };
+  credit: string;
+  creditUrl: string;
+}
 
 /** A small element with text, built without innerHTML so nothing needs escaping. */
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", className = ""): HTMLElementTagNameMap[K] {
@@ -238,6 +254,10 @@ export class BayMap {
   /** Boats seen from space: the manifest, and which passes are shown. */
   private boats: BoatsManifest | null = null;
   private boatGroup = (stored("boatGroup") ?? "all") as BoatGroup;
+  /** Boats in 3 m pictures: the published count, which boats are shown, and Planet's credit. */
+  private planet: PlanetBoats | null = null;
+  private planetGroup: PlanetBoatGroup = stored("planetGroup") === "under_way" ? "under_way" : "rest";
+  private planetCredit: HTMLElement | null = null;
   private overlay = (stored("overlay") ?? "snapper") as OverlayChoice;
   /** The season the habitat layer shows: the present one until another is picked. */
   private season: Season = "summer";
@@ -264,9 +284,16 @@ export class BayMap {
    */
   private imagery: ImageryManifest | null = null;
   private picture = stored("imagery") === "on";
+  /**
+   * LINZ's aerial photographs of the shore and the islands, on trial. Their archive is not
+   * part of the site's own files: the server fetches it, and without it there is no such choice.
+   */
+  private aerial: AerialManifest | null = null;
+  /** Which photo the Photo switch shows: the aerial one, where there is one, until the other is picked. */
+  private photo: PhotoChoice = stored("photo") === "satellite" ? "satellite" : "aerial";
   /** The basemap layer the picture is put under: its first label. */
   private labels: string | undefined;
-  /** Planet's credit, on the map for as long as the picture is: its terms ask for that. */
+  /** The photo's credit, on the map for as long as the photo is: Planet's terms and LINZ's licence both ask for it. */
   private pictureCredit: HTMLElement | null = null;
   /** Which picture each painted source is showing now, by source id. */
   private showing = new Map<string, string>();
@@ -439,6 +466,12 @@ export class BayMap {
       // Everything else works without it.
       console.error(error);
     }
+    try {
+      const aerial = await loadJson<AerialManifest>("/data/aerial.json");
+      if (aerial.schema === 1) this.aerial = aerial;
+    } catch {
+      // No aerial photo on this server: that is one of the ways the site is meant to run.
+    }
     if (!this.habitat && this.overlay === "snapper") this.overlay = "depth";
     if (!this.boats && this.overlay === "boats") this.overlay = "depth";
     if (!this.seabed.hasRoughGround && this.overlay === "rough") this.overlay = "depth";
@@ -515,42 +548,71 @@ export class BayMap {
     }
   }
 
+  /** The photos there are to show, the aerial one first. Either may be missing. */
+  private get photos(): Photo[] {
+    const list: Photo[] = [];
+    const { aerial, imagery } = this;
+    if (aerial) {
+      list.push({ id: "aerial", layer: "aerial", label: "Aerial", archive: aerial.archive, credit: aerial.credit, creditUrl: aerial.credit_url });
+    }
+    if (imagery) {
+      list.push({ id: "satellite", layer: "imagery", label: "Satellite", archive: imagery.archive, credit: imagery.credit, creditUrl: imagery.credit_url });
+    }
+    return list;
+  }
+
+  /** The photo that was picked, or the one there is. */
+  private get chosenPhoto(): Photo | undefined {
+    const list = this.photos;
+    return list.find((photo) => photo.id === this.photo) ?? list[0];
+  }
+
   /**
-   * The satellite picture: a photograph of land and water made by scripts/build_imagery.py,
-   * read from an archive on this site like the relief. It is drawn over the basemap's
-   * land and water and under its names, so it also covers whatever colours the water;
-   * the depth contours are lifted over it while it shows. Added the first time it is
-   * asked for, so nobody who leaves it off fetches any of it.
+   * The photo: the aerial survey (scripts/build_aerial.py, fetched by the server) or the
+   * satellite picture (scripts/build_imagery.py), each read from an archive on this site
+   * like the relief. It is drawn over the basemap's land and water and under its names, so
+   * it also covers whatever colours the water; the depth contours are lifted over it while
+   * it shows. Each is added the first time it is asked for, so nobody who leaves it off
+   * fetches any of it. Its credit is on the map for as long as it is.
    */
   private showPicture(): void {
     const map = this.map;
-    const imagery = this.imagery;
-    if (!imagery) return;
-    if (this.picture && !map.getLayer("imagery")) {
-      const link = el("a", imagery.credit);
-      link.href = imagery.credit_url;
-      link.target = "_blank";
-      link.rel = "noopener";
+    const chosen = this.chosenPhoto;
+    if (!chosen) return;
+    if (this.picture && !map.getLayer(chosen.layer)) {
       // The map picks a tile's zoom so that one of its pixels fills one CSS pixel. A screen
       // with two or more real pixels to each CSS pixel would then show a photograph at half
       // the detail it could. Calling the tiles half their size makes the map read one zoom
       // deeper there, so a tile's pixel meets a screen's pixel.
       const dense = window.devicePixelRatio >= 1.5 ? 2 : 1;
-      map.addSource("imagery", {
+      map.addSource(chosen.layer, {
         type: "raster",
-        url: `pmtiles://${window.location.origin}${imagery.archive.url}?v=${imagery.archive.version}`,
-        tileSize: imagery.archive.tile_px / dense,
+        url: `pmtiles://${window.location.origin}${chosen.archive.url}?v=${chosen.archive.version}`,
+        tileSize: chosen.archive.tile_px / dense,
       });
-      map.addLayer({ id: "imagery", type: "raster", source: "imagery", paint: { "raster-fade-duration": 0 } }, this.labels);
+      map.addLayer({ id: chosen.layer, type: "raster", source: chosen.layer, paint: { "raster-fade-duration": 0 } }, this.labels);
+    }
+    if (this.picture && !this.pictureCredit) {
       // On the picture, always in view: the map's own list of credits folds away.
       const mark = el("div", "", "maplibregl-ctrl map-credit");
+      const link = el("a");
+      link.target = "_blank";
+      link.rel = "noopener";
       mark.append(link);
       map.addControl({ onAdd: () => mark, onRemove: () => mark.remove() }, "bottom-left");
       this.pictureCredit = mark;
     }
-    if (!map.getLayer("imagery")) return;
-    map.setLayoutProperty("imagery", "visibility", this.picture ? "visible" : "none");
-    if (this.pictureCredit) this.pictureCredit.hidden = !this.picture;
+    const added = this.photos.filter((photo) => map.getLayer(photo.layer));
+    if (!added.length) return;
+    for (const photo of added) {
+      map.setLayoutProperty(photo.layer, "visibility", this.picture && photo.id === chosen.id ? "visible" : "none");
+    }
+    if (this.pictureCredit) {
+      const link = this.pictureCredit.querySelector("a")!;
+      link.textContent = chosen.credit;
+      link.href = chosen.creditUrl;
+      this.pictureCredit.hidden = !this.picture;
+    }
     // Over the picture while it shows; back under the land, which trims them, when it does not.
     for (const id of ["contours", "contours-label"]) {
       if (map.getLayer(id)) map.moveLayer(id, this.picture ? this.labels : this.underLand);
@@ -573,8 +635,14 @@ export class BayMap {
       hide("boats-fill");
       hide("boats-fixed");
     }
+    if (this.overlay !== "planet") {
+      hide("planet-fill");
+      hide("planet-fixed");
+    }
+    if (this.planetCredit) this.planetCredit.hidden = this.overlay !== "planet" || !this.planet;
     if (this.overlay === "snapper") void this.showHabitat();
     else if (this.overlay === "boats") this.showBoats();
+    else if (this.overlay === "planet") this.showPlanetBoats();
     else if (this.overlay !== "none") this.paintedLayer(`seabed-${this.overlay}`, this.overlay, 0.8);
     for (const id of ["contours", "contours-label"]) {
       map.setLayoutProperty(id, "visibility", this.contours ? "visible" : "none");
@@ -673,6 +741,70 @@ export class BayMap {
     map.setLayoutProperty("boats-fixed", "visibility", "visible");
   }
 
+  /**
+   * Boats in 3 m pictures, as the same 1 km squares, coloured by the boats seen for each
+   * clear pass, at rest or under way. A square clear on too few passes is veiled, not
+   * coloured. Planet's credit stands in the corner of the map for as long as it shows.
+   */
+  private showPlanetBoats(): void {
+    const map = this.map;
+    const doc = this.planet;
+    if (!doc) return;
+    const rgb = (name: string) => {
+      const [r, g, b] = this.colour(name);
+      return `rgb(${r}, ${g}, ${b})`;
+    };
+    const colours = doc.bands.labels.flatMap((_, i) => [i, rgb(`--boats-${i}`)]);
+    const fill = ["match", ["get", `${this.planetGroup}_band`], TOO_FEW, rgb("--veil"), ...colours, "rgba(0, 0, 0, 0)"] as unknown as maplibregl.ExpressionSpecification;
+    if (!map.getLayer("planet-fill")) {
+      map.addSource("planet-boats", { type: "geojson", data: squaresGeoJson(doc) });
+      const above = this.reliefLayers[0] ?? "contours";
+      map.addLayer({ id: "planet-fill", type: "fill", source: "planet-boats", paint: { "fill-color": fill, "fill-opacity": BOATS_OPACITY } }, above);
+      map.addLayer(
+        {
+          id: "planet-fixed",
+          type: "line",
+          source: "planet-boats",
+          filter: ["==", ["get", "fixed"], true],
+          paint: { "line-color": rgb("--boats-fixed"), "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1, 13, 2.5] },
+        },
+        above,
+      );
+      // Beside the layer, always in view: the map's own list of credits folds away.
+      const mark = el("div", "", "maplibregl-ctrl map-credit");
+      mark.append(creditLink(doc));
+      map.addControl({ onAdd: () => mark, onRemove: () => mark.remove() }, "bottom-left");
+      this.planetCredit = mark;
+    } else {
+      map.setPaintProperty("planet-fill", "fill-color", fill);
+    }
+    map.setLayoutProperty("planet-fill", "visibility", "visible");
+    map.setLayoutProperty("planet-fixed", "visibility", "visible");
+    if (this.planetCredit) this.planetCredit.hidden = false;
+  }
+
+  /**
+   * The count of boats in 3 m pictures, or null when the server publishes none fit to
+   * show. It can arrive before or after the map is ready, and again each time the page
+   * refreshes.
+   */
+  setPlanetBoats(doc: PlanetBoats | null): void {
+    // With no count the layer cannot be the one shown. The stored choice is left alone,
+    // so the layer comes back with the count.
+    const dropped = !doc && this.overlay === "planet";
+    if (dropped) this.overlay = this.habitat || !this.seabed ? "snapper" : "depth";
+    const same = doc === this.planet || (doc !== null && this.planet !== null && doc.made === this.planet.made);
+    if (same && !dropped) return;
+    this.planet = doc;
+    const source = this.map.getSource("planet-boats") as maplibregl.GeoJSONSource | undefined;
+    if (doc && source) {
+      source.setData(squaresGeoJson(doc));
+      this.planetCredit?.replaceChildren(creditLink(doc));
+    }
+    if (this.seabed) this.showSeabed();
+    this.renderControl();
+  }
+
   /** The style of fishing chosen in the panel: it decides what the habitat layer greys out. */
   setStyle(style: Style): void {
     if (style === this.style) return;
@@ -768,19 +900,32 @@ export class BayMap {
     const currentNote = el("p", "", "layers-note");
     const reliefNote = el("p", manifest.relief?.note ?? "", "layers-note");
     const pictureNote = el("p", "", "layers-note");
-    const imagery = this.imagery;
-    if (imagery) {
-      const taken = Date.parse(imagery.taken);
-      const credit = el("a", imagery.credit);
-      credit.href = imagery.credit_url;
+    /** What the photo now chosen is, when it was taken, what it cannot say, and its credit. */
+    const describePhoto = (chosen: Photo | undefined): (string | Node)[] => {
+      const { aerial, imagery } = this;
+      const source = chosen?.id === "aerial" ? aerial : imagery;
+      if (!chosen || !source) return [];
+      const credit = el("a", chosen.credit);
+      credit.href = chosen.creditUrl;
       credit.target = "_blank";
       credit.rel = "noopener";
-      pictureNote.append(
-        `${imagery.on_trial ? "On trial. " : ""}Taken from space on ${fmtDate(taken)} at ${fmtTime(taken)}, ${imagery.pixel_m} m to a pixel. ${imagery.note} It covers the colouring of the water while it is on. `,
+      const trial = source.on_trial ? "On trial. " : "";
+      const covers = "It covers the colouring of the water while it is on. ";
+      if (chosen.id === "aerial" && aerial) {
+        const [first, last] = aerial.flown.map((day) => fmtMonth(Date.parse(day)));
+        return [
+          `${trial}Photographed from the air between ${first} and ${last}, drawn at about ${Math.round(aerial.pixel_m)} m to a pixel. ${aerial.note} ${covers}`,
+          credit,
+          `, licensed by ${aerial.licensor}.`,
+        ];
+      }
+      const taken = Date.parse(imagery!.taken);
+      return [
+        `${trial}Taken from space on ${fmtDate(taken)} at ${fmtTime(taken)}, ${imagery!.pixel_m} m to a pixel. ${imagery!.note} ${covers}`,
         credit,
         ".",
-      );
-    }
+      ];
+    };
 
     const swatch = (name: string, label: string) => {
       const item = el("li", label);
@@ -818,6 +963,23 @@ export class BayMap {
       });
       groups.append(button);
     }
+    const states = el("div", "", "layers-seasons");
+    states.setAttribute("role", "group");
+    states.setAttribute("aria-label", "Which boats");
+    for (const id of ["rest", "under_way"] as PlanetBoatGroup[]) {
+      const button = el("button", id === "rest" ? "At rest" : "Under way");
+      button.type = "button";
+      button.dataset.group = id;
+      button.addEventListener("click", () => {
+        this.planetGroup = id;
+        store("planetGroup", id);
+        this.showSeabed();
+        render();
+      });
+      states.append(button);
+    }
+    /** The row that offers the boats in 3 m pictures: shown only while there is a count. */
+    let planetRow: HTMLElement | null = null;
     const render = () => {
       const chosen = OVERLAYS.find((o) => o.id === this.overlay)!;
       const group = this.boats?.groups.find((g) => g.id === this.boatGroup);
@@ -828,7 +990,9 @@ export class BayMap {
             ? `${chosen.label}: ${this.season}`
             : this.overlay === "boats"
               ? `Boats: ${(group?.label ?? "all passes").toLowerCase()}`
-              : `Seabed: ${chosen.label.toLowerCase()}`;
+              : this.overlay === "planet"
+                ? `Boats in 3 m pictures: ${this.planetGroup === "rest" ? "at rest" : "under way"}`
+                : `Seabed: ${chosen.label.toLowerCase()}`;
       key.replaceChildren();
       seasons.hidden = this.overlay !== "snapper";
       for (const button of seasons.children) {
@@ -838,6 +1002,12 @@ export class BayMap {
       for (const button of groups.children) {
         button.setAttribute("aria-pressed", String((button as HTMLElement).dataset.group === this.boatGroup));
       }
+      states.hidden = this.overlay !== "planet" || !this.planet;
+      for (const button of states.children) {
+        button.setAttribute("aria-pressed", String((button as HTMLElement).dataset.group === this.planetGroup));
+      }
+      if (planetRow) planetRow.hidden = !this.planet;
+      for (const input of choices.querySelectorAll("input")) input.checked = input.value === this.overlay;
       if (this.overlay === "snapper" && this.habitat) {
         const { classes, reach, species } = this.habitat.manifest;
         const fifths = classes.labels.map((label, i) => swatch(`--habitat-${i + 1}`, label)).reverse();
@@ -872,6 +1042,15 @@ export class BayMap {
           link,
           ".",
         );
+      } else if (this.overlay === "planet" && this.planet) {
+        const doc = this.planet;
+        const bands = doc.bands.labels.map((label, i) => swatch(`--boats-${i}`, label)).reverse();
+        const fixed = el("li", "Outlined: the Sentinel-2 count marks moorings, rocks or buoys here");
+        const outline = el("i", "", "layers-outline");
+        outline.style.borderColor = "var(--boats-fixed)";
+        fixed.prepend(outline);
+        key.append(...bands, swatch("--veil", doc.bands.too_few), fixed);
+        note.replaceChildren(...describeLayer(doc, this.planetGroup, METHODS));
       } else if (this.overlay === "depth") {
         key.append(...DEPTH_BANDS.map((band, i) => swatch(`--depth-${i}`, band.label)));
         note.textContent = "Depth at the lowest tides. Tap the water for details.";
@@ -904,7 +1083,13 @@ export class BayMap {
       }
 
       reliefNote.hidden = !this.relief;
+      const chosenPhoto = this.chosenPhoto;
+      photoChoice.hidden = !this.picture || photoChoice.children.length < 2;
+      for (const button of photoChoice.children) {
+        button.setAttribute("aria-pressed", String((button as HTMLElement).dataset.photo === chosenPhoto?.id));
+      }
       pictureNote.hidden = !this.picture;
+      pictureNote.replaceChildren(...describePhoto(chosenPhoto));
       windKey.replaceChildren();
       windKey.hidden = !this.wind || !this.flow.available;
       windNote.hidden = !this.wind;
@@ -961,6 +1146,7 @@ export class BayMap {
       });
       const row = el("label");
       row.append(input, label);
+      if (id === "planet") planetRow = row;
       choices.append(row);
     }
     const lines = el("input");
@@ -995,8 +1181,28 @@ export class BayMap {
       this.showPicture();
       render();
     });
+    // One switch for whichever photo is chosen. With both there are two choices under it;
+    // with one, the switch carries that one's own name and there is nothing to choose.
+    const photos = this.photos;
+    const only = photos.length === 1 ? (photos[0].id === "aerial" ? this.aerial : this.imagery) : null;
+    const onTrial = [this.aerial, this.imagery].some((source) => source?.on_trial);
     const photoRow = el("label", "", "layers-contours");
-    photoRow.append(photo, `${imagery?.label ?? "Satellite picture"}${imagery?.on_trial ? " (on trial)" : ""}`);
+    photoRow.append(photo, `${only?.label ?? "Photo"}${onTrial ? " (on trial)" : ""}`);
+    const photoChoice = el("div", "", "layers-seasons");
+    photoChoice.setAttribute("role", "group");
+    photoChoice.setAttribute("aria-label", "Which photo");
+    for (const { id, label } of photos) {
+      const button = el("button", label);
+      button.type = "button";
+      button.dataset.photo = id;
+      button.addEventListener("click", () => {
+        this.photo = id;
+        store("photo", id);
+        this.showPicture();
+        render();
+      });
+      photoChoice.append(button);
+    }
 
     const wind = el("input");
     wind.type = "checkbox";
@@ -1033,9 +1239,9 @@ export class BayMap {
     const windRow = el("label", "", "layers-contours");
     windRow.append(wind, "Wind");
 
-    box.append(summary, choices, seasons, groups, linesRow, key, note);
+    box.append(summary, choices, seasons, groups, states, linesRow, key, note);
     if (this.reliefLayers.length) box.append(shadingRow, reliefNote);
-    if (imagery) box.append(photoRow, pictureNote);
+    if (photos.length) box.append(photoRow, photoChoice, pictureNote);
     box.append(windRow, windKey, windNote, tideRow, currentKey, currentNote);
     this.renderControl = render;
     render();
@@ -1121,6 +1327,11 @@ export class BayMap {
       if (spot && this.overlay === "boats" && this.boats && map.getLayer("boats-fill")) {
         const square = map.queryRenderedFeatures(event.point, { layers: ["boats-fill"] })[0];
         if (square?.properties) content.append(describeBoats(square.properties, this.boats));
+      }
+      if (spot && this.overlay === "planet" && this.planet && map.getLayer("planet-fill")) {
+        const square = map.queryRenderedFeatures(event.point, { layers: ["planet-fill"] })[0];
+        const said = square?.properties ? describeSquare(this.planet, Number(square.properties.i), METHODS) : null;
+        if (said) content.append(said);
       }
       const line = el("p", "", "spot-current");
       this.currentLine = { popup, line, at: event.lngLat };

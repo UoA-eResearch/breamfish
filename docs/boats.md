@@ -5,6 +5,9 @@ Sentinel-2 satellite pictures, in 1 km squares, for all passes, weekends and hol
 and weekdays. It says where people take their boats. It is not a count of fish and not
 a forecast, and many of the boats it sees are on their way somewhere.
 
+A second layer, also on trial, counts boats in 3 m pictures a few days a month. It is
+described at the end: [The monthly job](#the-monthly-job).
+
 ## How it is made
 
 The count runs on the vhpc cluster, by hand. The scripts and the full account are in the
@@ -711,3 +714,240 @@ second opinion on the false boats left and on the boats now dropped as glint or 
 That means copying the candidates' pictures of five more days to the cluster's private
 storage, which needs the owner's word first. The cluster's results container is public
 and must never hold the pictures.
+
+## The monthly job
+
+A job on the cluster, on the 5th of each month, chooses a few days of PlanetScope
+pictures, orders them, counts the boats and publishes the count. The site shows the
+count as its own map layer, "Boats in 3 m pictures (on trial)", credited to Planet.
+The job is `scripts/planet_monthly.py`. It was written on 4 December 2026. It has not
+yet run on the cluster and has placed no order: see
+[What has been checked](#what-has-been-checked-and-what-has-not).
+
+The layer shows where boats were when a satellite passed. It is not where fish are,
+and it is never called fishing spots.
+
+### Whose decisions these are
+
+The owner's, on 3 December 2026:
+
+- The scheduled job may place orders by itself while the month's orders stay under
+  2,400 km². Planet's plan allows 3,000 km² a month; the rest is kept for orders by
+  hand. This yes is for the scheduled job on the cluster and for nothing else.
+- Planet's files as ordered stay in the cluster's private directory,
+  `/project/breamfish/planet`, mode 0700, account `breamfish`. They never go to the
+  public results container and never into git.
+- Each month's count reaches the site by itself, labelled on trial, as an optional
+  source, and the last good count is kept.
+- The job's first scheduled run is a dry run.
+
+From the plan the owner approved that day, with figures the assistant chose:
+
+- One order may not pass 650 km². The boats box has cost 440 to 598 km² a pass by our
+  estimate. Some passes come out higher: one of August 2026 was put at 654 km², and
+  the job leaves such a pass out.
+- While a file named `STOP` is in the private directory, nothing is ordered.
+- Nothing is ordered while an earlier order is unsettled.
+
+All four limits are in one place at the top of the script, each with whose it is.
+
+Decided here, and not tested unless it says so:
+
+| What | Figure | Where it comes from |
+|---|---|---|
+| A usable pass covers the box | 97% or more | The trial's figure (`planet_order.MIN_COVER`) |
+| A usable pass is clear | 90% or more, by Planet's own figure | The trial's figure (`planet_order.MIN_CLEAR`) |
+| Low sun, so no glint | under 45° | Halfway between the trial's two kinds of day: 28° with no glint, 63° to 68° with glint on two days of four. Nothing between has been seen |
+| Calm, so no glint | under 7 kn within 45 minutes of the pass, by Northport's log | Under force 3. Untested: the log began in late November 2026 and no pass held has a reading |
+| The stage of the tide | "high" or "low" within 1 hour of the turn at Marsden Point, else "rising" or "falling" | The level's stage, from LINZ's table. The current's own slack comes later in the harbour |
+| A square is seen on a pass | half of it in a picture and clear, and not in water too rough to count | Chosen here |
+| The land file | needs three days held | The trial's rule |
+| An order with no answer is given up | after 15 minutes, if Planet's list of orders does not show it | Chosen here |
+| Weekends and holidays | Saturdays, Sundays and the fixed-date holidays | The same days as the Sentinel-2 count |
+| The site draws a square | only with 3 passes or more | `config.PLANET_BOATS_MIN_PASSES`, chosen here |
+| The site's bands | 0.25, 0.5, 1 and 2 boats a pass | `config.PLANET_BOATS_BREAKS`, chosen here for a layer that starts with six passes |
+| The layer goes | when the count is over 75 days old | One missed month is forgiven; older than that, the job has stopped. Chosen here |
+
+### What it does
+
+It searches the month before last, because the key may download a picture about
+30 days after it is taken. Then, in stages:
+
+1. **Adopt.** Orders already in `raw/` that the ledger does not hold are checked
+   against Planet's manifest and entered. This is how orders placed by hand, or
+   copied in, come to count.
+2. **Settle.** An earlier order that is not finished is finished first: looked for in
+   Planet's list if the ledger has no answer for it, fetched if it is not yet down.
+3. **Search.** Every picture of the month that touches the box and that the key may
+   download. A search is free. It is kept, and not made twice.
+4. **Choose.** A pass is usable if it covers the box, is clear, costs no more than one
+   order may, is not likely to be spoiled by glint (the sun high and wind logged) and
+   is the best pass of its day. Usable passes are taken one at a time: weekends and
+   holidays first, then the surer against glint, then the stage of the tide with the
+   fewest passes so far, then the clearest. As many are taken as fit under the
+   month's limit. This costs nothing and is worked out anew each run, so it always
+   agrees with the ledger.
+5. **Order.** One pass at a time: the stops, a line in the ledger saying what is
+   meant, the order, a line saying what Planet answered, the download, the check
+   against Planet's manifest. The next pass waits for all of that.
+6. **Count.** The land file if there is none, then the trial's scan for each new pass
+   and its judge over all passes together, so the check for fixed things sees every
+   day.
+7. **Write.** `out/boats.json` and `out/report.md`.
+
+Each stage but choosing leaves a file behind and is not done twice. A run that stops
+anywhere is started again with the same command.
+
+There are three ways to run it:
+
+```bash
+uv run --env-file .env python scripts/planet_monthly.py --root data/planet/monthly --dry-run
+uv run python scripts/planet_monthly.py --root data/planet/monthly --count
+uv run python scripts/planet_monthly.py --root ROOT --order
+```
+
+`--dry-run` searches, chooses, checks every stop and says what it would order and what
+that may cost. It orders nothing, downloads nothing and writes nothing. `--count` asks
+Planet nothing: it counts what is in `raw/` and writes `out/`. `--order` is the whole
+job, and works only where the cluster's wrapper has set `BREAMFISH_PLANET_JOB`. An
+order by hand still needs asking the owner first, with its cost, and goes through
+`scripts/planet_order.py`.
+
+### The ledger and the stops
+
+Planet has no way to make a repeated order safe: its Orders pages, read on 4 December
+2026, have no idempotency key. So `ledger.jsonl` is written before each request. It is
+only ever added to. A line says an order is meant; the next says what Planet answered.
+If the answer is lost, the next run looks for the order by name in Planet's own list
+before it orders anything. Only a refusal from Planet (a 4xx answer) makes an order
+void at once. A fault at Planet's end, or no answer, leaves the line as it is for the
+next run to settle.
+
+Before each order the job checks, asking nobody:
+
+- no `STOP` file;
+- the order's cost is known and is 650 km² or less;
+- the month's orders so far, plus this one, are 2,400 km² or less. The month is the
+  calendar month in UTC. Orders placed by hand count, and so do orders that failed: whether
+  Planet charges for those is not known;
+- no earlier order is unsettled.
+
+An order that fails any of these is refused before any request is made. The cost is
+our estimate: the area of each picture inside the box, added up, so two pictures that
+overlap are counted twice. Planet's own account of the quota is the true figure, and
+the two have not been compared.
+
+### What is published, and what is not
+
+`out/boats.json` holds the passes and the squares, and nothing finer:
+
+- **Each pass:** its time, day, whether a weekend or holiday, the stage and height of
+  the tide, cover, clear share, the sun's height, the wind if logged, the open water
+  seen, how many squares it saw, boats at rest and under way, boats outside any
+  square it saw, and how many candidates were dropped for each reason.
+- **Each square:** the Sentinel-2 layer's 1 km squares (`web/public/boats/boats.geojson`),
+  with the number of passes that saw it and the boats at rest and under way, each by
+  stage of the tide, and that layer's mark for a square with something fixed in it.
+
+No boat's position, no measurement of a boat and no picture is in it. The writer
+holds a list of every key the file may have and refuses a document with any other.
+The cluster's wrapper publishes that file and the report, and nothing else.
+
+The site's side:
+
+- `src/breamfish/sources/cluster_boats.py` fetches the file from the address in
+  `BREAMFISH_PLANET_BOATS_URL`. With no address the source does not exist. It checks
+  the file value by value: the squares must lie in the bay and be about 1 km, a square
+  cannot be seen more often than there were passes, and the squares must add up to
+  the passes. It keeps only the fields it names.
+- A count that is missing or wrong leaves the last good one in place. A count over
+  75 days old is dropped, and the layer goes.
+- `publish.build_planet_boats` writes `boats_planet.json`: the bands, the totals, the
+  words and Planet's credit are all made there. The browser only draws.
+- It is listed in `status.json` as `cluster_boats`, `"optional": true`. Its being down
+  never marks the site as stale.
+
+### What has been checked, and what has not
+
+Checked, on 4 December 2026:
+
+- **The tests** (`tests/test_planet_monthly.py`, `tests/test_cluster_boats.py`), with
+  stand-ins for Planet and for the count. An over-cap order is refused before any
+  request is made. A dry run leaves the directory byte for byte as it was. A run
+  stopped at each stage in turn (the search, Planet's list, a lost answer to an
+  order, the wait, the downloads, the land file, the scans, the cover) goes on from
+  there and repeats nothing. The file has no positions.
+- **Real dry runs**, which search and read Planet's list and order nothing:
+
+  | Month | Pictures | Usable passes |
+  |---|---|---|
+  | October 2026 | 127 | none |
+  | September 2026 | 125 | none |
+  | August 2026 | 136 | one: Wednesday 19 August, 10:26, 100% of the box, 100% clear, 563 km², sun 34°, tide rising |
+
+  The August run was against an empty directory. It read Planet's own list, found the
+  eight orders placed by hand on 2 and 3 December, put them at 3,458 km², and said:
+  "Nothing ordered: 2026-12 has 3,458 km2 ordered already, and 563 km2 more passes the
+  limit of 2,400 km2 a month." The directory was still empty afterwards.
+- **A real count** of the six days held, with `--count`, from the eight orders as
+  fetched:
+
+  | Pass | Tide at Marsden Point | Clear | Squares seen | At rest | Under way |
+  |---|---|---|---|---|---|
+  | Thu 6 November 2025 | falling, 1.49 m | 96% | 249 | 27 | 8 |
+  | Sun 7 December 2025 | falling, 2.41 m | 94% | 300 | 37 | 36 |
+  | Sun 11 January 2026 | rising, 1.89 m | 99% | 320 | 110 | 50 |
+  | Sat 7 February 2026 | high, 2.70 m | 91% | 286 | 96 | 25 |
+  | Sun 14 June 2026 | falling, 0.73 m | 100% | 320 | 85 | 33 |
+  | Sun 5 July 2026 | high, 2.36 m | 100% | 313 | 76 | 5 |
+
+  Six passes, 320 squares, 431 boats at rest and 157 under way. Compared with the
+  trial candidate by candidate, the job keeps the same boats on every day, less two:
+  35 on 6 November where the trial kept 36, and 81 on 5 July where it kept 82. Both
+  were marked not a boat by eye. One is the wave 83 m off the beach on 5 July. The
+  job made its land file from all six days, the trial from five, and the new one
+  reaches a little further out in those two places. No boat was lost.
+- **The count file through the site's reader.** The file above (59 kB) passed every
+  check in `cluster_boats.py` and made a `boats_planet.json` of 98 kB.
+- **The layer in the browser**, against a made-up count: the squares, the key, at rest
+  and under way, the tap on a square, Planet's credit, the About line and the methods
+  page.
+- **The cluster's Python.** The tests pass under Python 3.12 with the packages the
+  cluster's environment has.
+
+Not checked:
+
+- **The job has placed no order.** Its ordering, waiting and downloading have run
+  against stand-ins only. The first real order will be the first test of them.
+- **It has not run on the cluster.** The wrapper, the schedule and the private
+  directory are written and not applied.
+- **The wind rule.** No pass held has a reading from the log, so every pass so far is
+  judged by the sun alone.
+- **Our estimate of an order's cost against Planet's own figure.**
+- **No person has checked a by-eye figure.** The figures on the site's methods page
+  (577 boats of 604 kept) are the trial's, judged by the assistant that wrote the
+  rules.
+- **Only six passes, five of them at weekends, none at low water.** The site draws a
+  square with three passes or more, so a split by tide stage means little yet.
+
+### What the dry runs found
+
+By the trial's thresholds a usable pass comes about once a month: none in October or
+September 2026, one in August, and the trial's own list had 15 in the twelve months
+from November 2025. The job will
+order some 500 to 600 km² a month, far under the limit. It is cloud and cover that
+limit it, not the quota. At that rate the 30 days a pattern needs are two years away.
+A smaller box would make more days usable (item 5 of
+[What to do next](#what-to-do-next)), and so would asking for less than 97% of the
+box. Neither has been tried, and either is the owner's choice.
+
+### On the cluster
+
+The cluster's side is in the cluster's own repository, on a branch, and not applied:
+the wrapper `planet-monthly.sh`, the schedule (the 5th at 03:30), the private
+directory, and the key written to `/home/breamfish/.config/vhpc/planet.env` (mode
+0600) from a vault file the owner makes. The scheduled job is a dry run until the
+owner sets `vhpc_planet_orders: true`. Its runbook says how to turn ordering on, how
+to stop it (`touch /project/breamfish/planet/STOP`) and how to copy in the eight
+orders already held, so that the first count has the six days above and the land
+file can be made. The server's side is in [runbook.md](runbook.md).
