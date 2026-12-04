@@ -1,7 +1,7 @@
 {
  "schema": 2,
- "built": "2026-12-03",
- "version": "ef42210d",
+ "built": "2026-12-04",
+ "version": "16d213c6",
  "lats": [
   -35.765,
   -35.76706,
@@ -347,10 +347,16 @@
   "P1",
   "K1",
   "2N2",
+  "MU2",
   "N2",
+  "NU2",
   "M2",
+  "L2",
   "S2",
   "K2",
+  "MSf",
+  "MO3",
+  "MK3",
   "MN4",
   "M4",
   "MS4",
@@ -369,7 +375,7 @@
    "lat": -35.857,
    "lon": 174.5228,
    "point": 6112,
-   "usual_peak_m_s": 1.059,
+   "usual_peak_m_s": 1.048,
    "flood_deg": 350
   },
   {
@@ -378,7 +384,7 @@
    "lat": -35.838,
    "lon": 174.506,
    "point": 4828,
-   "usual_peak_m_s": 0.994,
+   "usual_peak_m_s": 0.992,
    "flood_deg": 294
   },
   {
@@ -387,7 +393,7 @@
    "lat": -35.833,
    "lon": 174.4916,
    "point": 4452,
-   "usual_peak_m_s": 0.812,
+   "usual_peak_m_s": 0.811,
    "flood_deg": 297
   },
   {
@@ -409,11 +415,12 @@
    "flood_deg": 231
   }
  ],
- "how": "A tide model (SCHISM 5.13) was run once for 188 days over the whole of Whangarei Harbour and the bay, on a mesh of about 53,000 points: 45 m apart at the entrance, 70 m in the harbour, up to 1.5 km out to sea. It is driven along its open edge by the tide of a global atlas (EOT20). The currents it made were reduced, at each place, to the regular waves the tide is made of, and the current at any hour is the sum of those waves. Nothing was adjusted to fit: seabed friction is one ordinary value everywhere (Manning 0.025), and the seabed is the one this site draws.",
+ "how": "A tide model (SCHISM 5.13) was run for a year over the whole of Whangarei Harbour and the bay, on a mesh of about 53,000 points: 45 m apart at the entrance, 70 m in the harbour, up to 1.5 km out to sea. It is driven along its open edge by the tide of a global atlas (EOT20). The currents it made were reduced, at each place, to the regular waves the tide is made of, and the current at any hour is the sum of those waves. Nothing was adjusted to fit: seabed friction is one ordinary value everywhere (Manning 0.025), and the seabed is the one this site draws.",
  "limits": [
   "It is the tide alone. Wind, waves, rain in the rivers and ocean currents are not in it, and in the open bay, where the tide is weak, they are often the larger part.",
   "It is the average from the surface to the bottom. The surface usually runs faster and the bottom slower.",
   "No measured current was used to check it, because none is published as data. The level of the tide was checked, and levels can be right where currents are not.",
+  "Seabed friction is not known. Run for a year with a fifth less of it and with a fifth more, the current at the entrance was about 6% faster and 6% slower.",
   "It sees nothing smaller than its mesh: eddies behind rocks, wharves and moorings are missing or smoothed.",
   "Places that dry at low tide are left blank.",
   "The seabed at the entrance moves and is dredged; the depths are from surveys of 1999 to 2025.",
@@ -442,32 +449,33 @@
   }
  ],
  "check": {
-  "level_rms_m": 0.015,
+  "level_rms_m": 0.04,
+  "level_note": "Most of that is small waves that the gauge has and the model all but lacks: NU2, L2, MU2, MSf and T2. Over the other waves the two differ by 1.6 cm.",
   "levels": [
    {
     "name": "O1",
     "model_m": 0.021,
-    "model_deg": 326.8,
+    "model_deg": 326.9,
     "gauge_m": 0.02,
-    "gauge_deg": 328.2
+    "gauge_deg": 328.1
    },
    {
     "name": "K1",
     "model_m": 0.07,
-    "model_deg": 1.5,
+    "model_deg": 1.6,
     "gauge_m": 0.073,
-    "gauge_deg": 358.7
+    "gauge_deg": 358.8
    },
    {
     "name": "N2",
     "model_m": 0.179,
     "model_deg": 194.4,
-    "gauge_m": 0.177,
-    "gauge_deg": 197.4
+    "gauge_m": 0.173,
+    "gauge_deg": 197.8
    },
    {
     "name": "M2",
-    "model_m": 0.884,
+    "model_m": 0.883,
     "model_deg": 220.9,
     "gauge_m": 0.894,
     "gauge_deg": 221.1
@@ -476,8 +484,8 @@
     "name": "S2",
     "model_m": 0.132,
     "model_deg": 276.8,
-    "gauge_m": 0.139,
-    "gauge_deg": 278.6
+    "gauge_m": 0.137,
+    "gauge_deg": 279.2
    },
    {
     "name": "M4",
@@ -492,21 +500,21 @@
   "speeds": [
    {
     "where": "Off Home Point, in the channel",
-    "peak_m_s": 1.34,
+    "peak_m_s": 1.38,
     "usual_peak_m_s": 1.03,
-    "held_out_rms_m_s": 0.038
+    "held_out_rms_m_s": 0.04
    },
    {
     "where": "The channel off Marsden Point",
-    "peak_m_s": 1.22,
-    "usual_peak_m_s": 0.96,
-    "held_out_rms_m_s": 0.054
+    "peak_m_s": 1.26,
+    "usual_peak_m_s": 0.97,
+    "held_out_rms_m_s": 0.052
    },
    {
     "where": "Off Northport",
     "peak_m_s": 1.01,
-    "usual_peak_m_s": 0.74,
-    "held_out_rms_m_s": 0.032
+    "usual_peak_m_s": 0.75,
+    "held_out_rms_m_s": 0.031
    },
    {
     "where": "The middle of Bream Bay",
@@ -515,6 +523,6 @@
     "held_out_rms_m_s": 0.002
    }
   ],
-  "level_held_out_rms_m": 0.009
+  "level_held_out_rms_m": 0.005
  }
 }

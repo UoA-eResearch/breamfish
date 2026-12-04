@@ -28,11 +28,14 @@ GAUGE = ROOT / "data" / "currents" / "marsden"
 # Places whose fastest tidal current is quoted, in NZTM.
 SPOTS = {place["name"]: place["nztm"] for place in PLACES if place["checked"]}
 LISTED = ("M2", "S2", "N2", "K1", "O1", "M4")
+# A wave the model all but lacks: the gauge has this much of it, in metres, and the model
+# less than half as much.
+LACKING_M = 0.01
 
 
 HOW = (
-    "A tide model (SCHISM 5.13) was run once for 188 days over the whole of Whangarei "
-    "Harbour and the bay, on a mesh of about 53,000 points: 45 m apart at the entrance, 70 m "
+    "A tide model (SCHISM 5.13) was run for a year over the whole of Whangarei Harbour "
+    "and the bay, on a mesh of about 53,000 points: 45 m apart at the entrance, 70 m "
     "in the harbour, up to 1.5 km out to sea. It is driven along its open edge by the tide "
     "of a global atlas (EOT20). The currents it made were reduced, at each place, to the "
     "regular waves the tide is made of, and the current at any hour is the sum of those "
@@ -46,6 +49,8 @@ LIMITS = [
     "the bottom slower.",
     "No measured current was used to check it, because none is published as data. The level "
     "of the tide was checked, and levels can be right where currents are not.",
+    "Seabed friction is not known. Run for a year with a fifth less of it and with a fifth "
+    "more, the current at the entrance was about 6% faster and 6% slower.",
     "It sees nothing smaller than its mesh: eddies behind rocks, wharves and moorings are "
     "missing or smoothed.",
     "Places that dry at low tide are left blank.",
@@ -98,13 +103,15 @@ def main(constants_path: str, out_path: str) -> None:
     x, y = c["x"], c["y"]
     at = analysis.gauge_node(c, GAUGE_LONLAT)
     measured = gauge()
-    rows, error = [], 0.0
+    rows, error, lacking = [], 0.0, {}
     for name in names:
         model = pair(c["e_fit"][:, at], names, name)
         a, g = measured[name]
         truth = complex(a * math.cos(math.radians(g)), a * math.sin(math.radians(g)))
         # Waves of different speed do not go together, so their squares add.
         error += abs(model - truth) ** 2 / 2
+        if a >= LACKING_M and abs(model) < a / 2:
+            lacking[name] = abs(model - truth) ** 2 / 2
         if name in LISTED:
             lag = math.degrees(math.atan2(model.imag, model.real)) % 360
             rows.append(
@@ -132,12 +139,23 @@ def main(constants_path: str, out_path: str) -> None:
                 ),
             }
         )
+    note = ""
+    if sum(lacking.values()) > error / 2:
+        worst = sorted(lacking, key=lacking.get, reverse=True)
+        rest = math.sqrt(error - sum(lacking.values()))
+        note = (
+            "Most of that is small waves that the gauge has and the model all but lacks: "
+            f"{', '.join(worst[:-1])} and {worst[-1]}. Over the other waves the two differ by "
+            f"{100 * rest:.1f} cm."
+        )
     about = {
         "how": HOW,
         "limits": LIMITS,
         "sources": SOURCES,
         "check": {
             "level_rms_m": round(math.sqrt(error), 3),
+            # Empty unless such waves are more than half of the difference.
+            "level_note": note,
             "levels": rows,
             "gauge": "Marsden Point, September 1984 to December 1985, hourly",
             "gauge_source": "University of Hawaii Sea Level Center, WOCE, through PANGAEA "
