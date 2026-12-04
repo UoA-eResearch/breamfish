@@ -27,7 +27,7 @@ SIXTEEN = ("Q1", "O1", "P1", "K1", "2N2", "N2", "M2", "S2", "K2")
 SIXTEEN += ("MN4", "M4", "MS4", "2MN6", "M6", "2MS6", "M8")
 # A wave under its older name: (that name, how far to turn it, in degrees).
 OLDER = {"MU2": ("2MS2", 0.0), "L2": ("2MN2", 180.0)}
-SHOWN = ("2N2", "MU2", "N2", "NU2", "M2", "L2", "T2", "S2", "K2", "MSf", "M4")
+SHOWN = ("2N2", "MU2", "N2", "NU2", "M2", "L2", "T2", "S2", "K2", "Mm", "MSf", "M4")
 MIN_WET = 0.999
 
 

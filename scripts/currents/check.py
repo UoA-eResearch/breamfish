@@ -37,10 +37,14 @@ HOW = (
     "A tide model (SCHISM 5.13) was run for a year over the whole of Whangarei Harbour "
     "and the bay, on a mesh of about 53,000 points: 45 m apart at the entrance, 70 m "
     "in the harbour, up to 1.5 km out to sea. It is driven along its open edge by the tide "
-    "of a global atlas (EOT20). The currents it made were reduced, at each place, to the "
+    "of a global atlas (EOT20), and by three small waves the atlas does not carry, worked "
+    "out from its larger ones. The currents it made were reduced, at each place, to the "
     "regular waves the tide is made of, and the current at any hour is the sum of those "
-    "waves. Nothing was adjusted to fit: seabed friction is one ordinary value everywhere "
-    "(Manning 0.025), and the seabed is the one this site draws."
+    "waves. No size or timing was adjusted to fit: seabed friction is one ordinary value "
+    "everywhere (Manning 0.025), and the seabed is the one this site draws. The gauge at "
+    "Marsden Point was used once. It showed that four small waves were missing along the "
+    "open edge, and they were added from the atlas and the pull of the sun and moon, not "
+    "from the gauge."
 )
 LIMITS = [
     "It is the tide alone. Wind, waves, rain in the rivers and ocean currents are not in it, "

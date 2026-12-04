@@ -1,7 +1,7 @@
 {
  "schema": 2,
- "built": "2026-12-04",
- "version": "16d213c6",
+ "built": "2026-12-05",
+ "version": "e651b9dc",
  "lats": [
   -35.765,
   -35.76706,
@@ -341,7 +341,7 @@
   174.794,
   174.8
  ],
- "points": 13446,
+ "points": 13421,
  "constituents": [
   "O1",
   "P1",
@@ -352,8 +352,10 @@
   "NU2",
   "M2",
   "L2",
+  "T2",
   "S2",
   "K2",
+  "Mm",
   "MSf",
   "MO3",
   "MK3",
@@ -374,8 +376,8 @@
    "name": "Off Home Point, in the channel",
    "lat": -35.857,
    "lon": 174.5228,
-   "point": 6112,
-   "usual_peak_m_s": 1.048,
+   "point": 6088,
+   "usual_peak_m_s": 1.034,
    "flood_deg": 350
   },
   {
@@ -383,8 +385,8 @@
    "name": "The channel off Marsden Point",
    "lat": -35.838,
    "lon": 174.506,
-   "point": 4828,
-   "usual_peak_m_s": 0.992,
+   "point": 4805,
+   "usual_peak_m_s": 0.984,
    "flood_deg": 294
   },
   {
@@ -392,8 +394,8 @@
    "name": "Off Northport",
    "lat": -35.833,
    "lon": 174.4916,
-   "point": 4452,
-   "usual_peak_m_s": 0.811,
+   "point": 4429,
+   "usual_peak_m_s": 0.799,
    "flood_deg": 297
   },
   {
@@ -401,8 +403,8 @@
    "name": "The middle of Bream Bay",
    "lat": -35.955,
    "lon": 174.5528,
-   "point": 11328,
-   "usual_peak_m_s": 0.051,
+   "point": 11303,
+   "usual_peak_m_s": 0.05,
    "flood_deg": 233
   },
   {
@@ -410,12 +412,12 @@
    "name": "The outer bay, north of the Hen",
    "lat": -35.93,
    "lon": 174.698,
-   "point": 10763,
+   "point": 10738,
    "usual_peak_m_s": 0.075,
    "flood_deg": 231
   }
  ],
- "how": "A tide model (SCHISM 5.13) was run for a year over the whole of Whangarei Harbour and the bay, on a mesh of about 53,000 points: 45 m apart at the entrance, 70 m in the harbour, up to 1.5 km out to sea. It is driven along its open edge by the tide of a global atlas (EOT20). The currents it made were reduced, at each place, to the regular waves the tide is made of, and the current at any hour is the sum of those waves. Nothing was adjusted to fit: seabed friction is one ordinary value everywhere (Manning 0.025), and the seabed is the one this site draws.",
+ "how": "A tide model (SCHISM 5.13) was run for a year over the whole of Whangarei Harbour and the bay, on a mesh of about 53,000 points: 45 m apart at the entrance, 70 m in the harbour, up to 1.5 km out to sea. It is driven along its open edge by the tide of a global atlas (EOT20), and by three small waves the atlas does not carry, worked out from its larger ones. The currents it made were reduced, at each place, to the regular waves the tide is made of, and the current at any hour is the sum of those waves. No size or timing was adjusted to fit: seabed friction is one ordinary value everywhere (Manning 0.025), and the seabed is the one this site draws. The gauge at Marsden Point was used once. It showed that four small waves were missing along the open edge, and they were added from the atlas and the pull of the sun and moon, not from the gauge.",
  "limits": [
   "It is the tide alone. Wind, waves, rain in the rivers and ocean currents are not in it, and in the open bay, where the tide is weak, they are often the larger part.",
   "It is the average from the surface to the bottom. The surface usually runs faster and the bottom slower.",
@@ -449,8 +451,8 @@
   }
  ],
  "check": {
-  "level_rms_m": 0.04,
-  "level_note": "Most of that is small waves that the gauge has and the model all but lacks: NU2, L2, MU2, MSf and T2. Over the other waves the two differ by 1.6 cm.",
+  "level_rms_m": 0.023,
+  "level_note": "",
   "levels": [
    {
     "name": "O1",
@@ -468,8 +470,8 @@
    },
    {
     "name": "N2",
-    "model_m": 0.179,
-    "model_deg": 194.4,
+    "model_m": 0.18,
+    "model_deg": 194.3,
     "gauge_m": 0.173,
     "gauge_deg": 197.8
    },
@@ -483,14 +485,14 @@
    {
     "name": "S2",
     "model_m": 0.132,
-    "model_deg": 276.8,
+    "model_deg": 277.2,
     "gauge_m": 0.137,
     "gauge_deg": 279.2
    },
    {
     "name": "M4",
     "model_m": 0.01,
-    "model_deg": 109.5,
+    "model_deg": 109.8,
     "gauge_m": 0.013,
     "gauge_deg": 147.3
    }
@@ -500,29 +502,29 @@
   "speeds": [
    {
     "where": "Off Home Point, in the channel",
-    "peak_m_s": 1.38,
-    "usual_peak_m_s": 1.03,
-    "held_out_rms_m_s": 0.04
+    "peak_m_s": 1.44,
+    "usual_peak_m_s": 1.02,
+    "held_out_rms_m_s": 0.039
    },
    {
     "where": "The channel off Marsden Point",
-    "peak_m_s": 1.26,
-    "usual_peak_m_s": 0.97,
-    "held_out_rms_m_s": 0.052
+    "peak_m_s": 1.34,
+    "usual_peak_m_s": 0.95,
+    "held_out_rms_m_s": 0.05
    },
    {
     "where": "Off Northport",
-    "peak_m_s": 1.01,
-    "usual_peak_m_s": 0.75,
-    "held_out_rms_m_s": 0.031
+    "peak_m_s": 1.02,
+    "usual_peak_m_s": 0.74,
+    "held_out_rms_m_s": 0.033
    },
    {
     "where": "The middle of Bream Bay",
     "peak_m_s": 0.07,
     "usual_peak_m_s": 0.05,
-    "held_out_rms_m_s": 0.002
+    "held_out_rms_m_s": 0.001
    }
   ],
-  "level_held_out_rms_m": 0.005
+  "level_held_out_rms_m": 0.006
  }
 }
