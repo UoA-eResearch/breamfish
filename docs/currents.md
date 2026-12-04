@@ -45,7 +45,25 @@ What the 2.3 cm is made of:
 - **L2** is the worst of the four waves added at the open edge: the right size to 7 mm and 40° early. That was expected ("Waves missing at the boundary", below). NU2, MU2 and T2 are within 3 mm of the gauge's.
 - **MSf and Mm, the two slow waves, are 1.2 cm of it, and the gauge cannot judge them.** A gauge records the weather too. At slow speeds where there is no tide at all, this record has between 0.2 and 1.6 cm (0.9 cm at the middle of sixteen speeds tried). Its 0.7 cm at Mm's speed is inside that, and its 1.7 cm at MSf's is barely outside it.
 
-One degree of M2 is two minutes. M4, the wave shallow water makes, is the worst of the large ones: the right size to 3 mm, and about 40 minutes early. It is the wave that decides whether the flood or the ebb is the stronger, so that is where a level check says least about currents.
+One degree of M2 is two minutes. M4, the wave shallow water makes, is the worst of the large ones against this record: the right size to 3 mm, and about 40 minutes early. It is the wave that decides whether the flood or the ebb is the stronger. The record is forty years old, and LINZ's tide table, which is newer, does not show the same difference: see the next check.
+
+**High and low waters, against LINZ's tide table for 2026** (`scripts/currents/highlow.py`). First done on 5 December 2026, after the constants were built. Nothing in the model was chosen with it.
+
+LINZ's table for Marsden Point gives each high and low water of the year to the minute and to 0.1 m. LINZ makes it from its own constants for the port. The table's heading gives their reference date, 1 January 2016. It does not say which years of record they are from, and LINZ's page on its standard ports could not be read from here (it refuses automated requests). The model's tide was summed for 2026 minute by minute, and the table's 1,410 highs and lows were matched to the model's (all but the first and the last found one). The gauge record's constants were put through the same sum.
+
+| | High waters | Low waters | Highs later than lows by |
+|---|---|---|---|
+| The model | 3.6 min early (spread 2.7), 0.8 cm lower | 3.1 min early (spread 2.2), 0.4 cm higher | -0.4 min |
+| The model, with the gauge record's MN4, M4 and MS4 in place of its own | 1.8 min early | 4.9 min early | +3.2 min |
+| The gauge record's own 25 waves | 1.3 min early (spread 2.8) | 3.3 min early (spread 2.3) | +2.0 min |
+| The year with ten waves at the open edge | 3.4 min early (spread 5.7) | 3.0 min early (spread 5.6) | -0.4 min |
+
+- **The model's highs and lows are both about three minutes early**, and its heights are within a centimetre on average. The table's heights are rounded to 0.1 m, so the spread of the heights (4 to 5 cm) is mostly the rounding.
+- **The tide's lopsidedness matches LINZ's to half a minute.** In the table the tide rises for 375.7 minutes and falls for 369.6. In the model it is 375.3 and 370.0. By the gauge record's constants it is 377.7 and 367.6. How much longer the rise is than the fall is what M4 and its neighbours decide: without them the gauge record's constants give 372.6 and 372.7.
+- **So LINZ's table has quarter-day waves much nearer the model's than the 1984 to 1985 record's.** With the record's three in place of its own, the model's highs come 3.2 minutes later than its lows against the table.
+- **The fuller boundary halves the spread** of the timing, from 5.7 to 2.7 minutes. The decision of 5 December to take it up did not have this check.
+
+What this does not test: the half of M4 that lifts highs and lows together. That would show only against a mean level known to a few millimetres, which heights to 0.1 m cannot give. Nor does it say why the two records differ. The gauge record's mean is 1.56 m above its zero, where LINZ gives mean sea level as 1.63 m above chart datum for 2026 and 2027; if the record's zero is chart datum, which is not known here, the sea stood 7 cm lower then. The seabed in the model is from surveys of 1999 to 2025, and the entrance is dredged. "M4's timing", below, takes this up.
 
 **The last 15 days of the run, held out of the fit.** The constants rebuild the model's own current to 0.03 to 0.05 m/s at the entrance (root mean square) and its level at the gauge to 0.6 cm. The worst places are shallow edges near Northport and in the upper harbour, up to 0.15 m/s. This tests the fit, not the model. One fortnight is a small sample: held out a fortnight at a time over the whole year (`scripts/currents/fortnights.py`), the level at the gauge is rebuilt to 0.5 cm and the current off Home Point to 0.032 m/s.
 
@@ -62,6 +80,26 @@ What has been published ([data-sources.md](data-sources.md)) is 1.1 to 1.3 m/s a
 
 The fastest of 2026 is higher than it was under the ten-wave boundary (1.38 m/s off Home Point) and the ordinary tide is not. The added waves make the largest tides larger and the smallest smaller. One of them, L2, is 1.2 to 1.3 times its usual size through 2026 ("What the model will hold at these speeds", below).
 
+**A measured current: MacDonald Bank, 1 and 2 June 2016** (`scripts/currents/measured.py`). First done on 5 December 2026, after the constants were built, so nothing in the model was fitted to it. Parsons and others (2018, [data-sources.md](data-sources.md)) kept a current meter for 28 hours on MacDonald Bank, a shallow bank inside the harbour, 3 km north-north-west of the Marsden Point gauge and 6 km in from Home Point. Its depth, speed and direction every ten minutes are in the paper's supporting file. It is the one measured current here that was found published as data. The model's nearest point that never dries is 32 m from the paper's position, which is given to about 100 m. The tide was larger than usual: 2.1 m at the gauge in the model, where an ordinary tide of 2026 is 1.8 m and springs 2.3.
+
+| | Measured | Model |
+|---|---|---|
+| Fastest of each flood (three) | 0.15, 0.18, 0.16 m/s | 0.18, 0.19, 0.19 |
+| Fastest of each ebb (two) | 0.29, 0.30 m/s | 0.22, 0.24 |
+| The flood runs towards | 330° | 356° |
+| The current turns (1 and 2 June, NZST) | 15:16, 21:10, 03:47, 09:30 | 15:25, 21:26, 03:50, 10:00 |
+
+The measured speeds are means over 50 minutes, because single readings jump about (they reach 0.38 m/s on the ebb). The first flood and the last are cut short by the ends of the record.
+
+- **Size.** The flood is right to within 0.03 m/s, the model a little over. The ebb is the stronger in both, as the paper says of the bank ("ebb dominated"), but the model's ebb is a fifth to a quarter under the measured at its fastest. Taken each along its own line, the two series are 0.05 m/s apart (root mean square) and go together (r 0.94).
+- **Timing.** The model's current turns 3 to 30 minutes after the measured one: 15 minutes on average over four turns.
+- **Direction.** 26° apart. The file does not say whether its bearings are from true north or from the meter's compass. A compass here points east of true north by about 20°, which is the way the gap goes and most of its size; that figure is from memory and was not looked up for 2016, so the gap is left as found.
+- **The level, by the way.** The meter's depth follows the model's level at the gauge to 6 cm, with 0.99 of its range.
+
+What this is worth: one day, at one place, on a bank where the tide runs at a fifth of its speed at the entrance. It says nothing of the channel, where the forecast's named places are. And three things are not known that could each account for part of what differs. The file does not say at what height the speed was taken, or whether it is the average over the depth, which is what the model gives. The meter had about 1.8 m of water over it when the model's sea is at its mean level, where the model's point has 1.4 m and the points within 100 m of it 1.2 to 1.7 m: the seabed differs, or the sea stood high on those two days. The wind of those two days was not looked up; the paper says the waves were under 5 cm.
+
+How the file's times were read. It counts in "year days" and does not say from when or in which zone. Four readings were tried against the model's level (1 January as day 1 or day 0, New Zealand standard time or UTC). With 1 January as day 0 and New Zealand standard time, so that the record starts at noon on 1 June, depth and level are 6 cm apart; the other three leave 17 to 35 cm. The paper says June. This leans on the model's level keeping time, which LINZ's table (above) says it does to a few minutes.
+
 **Friction.** The year was run at two other values, a fifth less and a fifth more, for information; neither was kept. All three of these runs had the ten-wave boundary, and each was fitted with 22 of the waves (all but NU2, T2 and Mm). The level is counted over the sixteen waves of the first fit, so that the waves missing at the open edge do not swamp it.
 
 | Manning | Level against the gauge | M4 at the gauge (gauge: 1.34 cm) | Usual peak off Home Point | Marsden Point | Northport |
@@ -71,9 +109,10 @@ The fastest of 2026 is higher than it was under the ten-wave boundary (1.38 m/s 
 | 0.030 | 1.65 cm | 0.81 cm, 28 min early | 1.00 m/s (-5.9%) | 0.93 (-5.7%) | 0.74 (-3.7%) |
 
 - 0.025 is the closest of the three to the gauge, so it stays.
-- The speeds at the entrance are known no better than about 6% either way, and in the open bay 1 to 2%.
-- Friction alone cannot put M4 right. More of it brings M4's timing closer and takes its size further off; less does the opposite.
+- The speeds at the entrance are known no better than about 6% either way, and in the open bay 1 to 2%. The time step adds about 2% ("What the two step runs showed").
+- Friction alone cannot bring M4 to the gauge record's. More of it brings M4's timing closer and takes its size further off; less does the opposite. By LINZ's table (above) the rise is 6.1 minutes longer than the fall; at the three values the model has 3.8, 5.2 and 5.8 minutes, so the table is nearest 0.025 and 0.030.
 - The forecast calls an hour slack under a quarter of the usual peak. Off Home Point 21.5%, 20.5% and 19.8% of the year is slack at the three values, so friction hardly moves it. In the channel off Marsden Point it is 34.6%, 29.1% and 24.0%, so there it does.
+- On MacDonald Bank (above) the three years, like for like, turn 14 minutes before the measured current on average at 0.020, 23 minutes after it at 0.025 and 45 after at 0.030. Their ebbs peak at 0.24 to 0.26, 0.22 to 0.23 and 0.20 to 0.21 m/s against the measured 0.29 to 0.30; their floods at 0.21 to 0.22, 0.19 to 0.20 and 0.18 to 0.19 against 0.15 to 0.18. So the turn sits between 0.020 and 0.025, the ebb asks for less friction and the flood for more. One day on one bank decides nothing, and nothing was changed for it.
 - The head of the harbour is more sensitive and has no gauge here to check it. In four-day runs of 29 November 2026 the range near Portland moved between 2.67 and 2.82 m.
 
 **How the fit came to 25 waves.** The first fit, of 29 November 2026, had sixteen. On 3 December `harmonic.py` learned six more that shallow water makes: MSf, 2MS2, 2MN2, MO3, MK3 and S4. A trial fit of the 188-day run with all 22 rebuilt the 15 days held out better (the level at the gauge to 0.5 cm, from 0.9 cm). It also showed that the model had 0.5 cm at 2MS2's speed and 0.6 cm at 2MN2's, a quarter of what the gauge has there. The sun and moon raise waves of their own at those two speeds (MU2 and L2), and the model's open edge does not carry them. On 4 December the two were given those names, and NU2 and T2 were added, which makes 24. Mm was added on 5 December ("Taken up all the same, and one more wave", below).
@@ -161,6 +200,83 @@ How it is checked, written before the fourteen-wave year was fitted with it: Mm 
 - *The fuller boundary is still the worse rebuilt, by a little.* With the 25 waves the last 15 days are rebuilt to 0.59 cm at the gauge and 0.039 m/s off Home Point; the ten-wave year's to 0.46 cm and 0.034 m/s. Over all 24 fortnights it is 0.52 against 0.47 cm for the level, and 0.032 m/s for the current in both. What it gains is the level against the gauge: 2.3 cm in place of 4.1 cm.
 - *The site's file* now holds 23 waves at 13,421 points and is 0.93 MB.
 
+### M4's timing, and the rule for changing the model for it
+
+Written on 5 December 2026, before the two runs it is about.
+
+Against the 1984 to 1985 gauge record the model's M4 is 39 minutes early and a quarter too small (1.00 cm at 109.8°, where the record has 1.34 cm at 147.3°). Three things were looked at in what had already been run.
+
+- **Where the model's M4 comes from.** In the open bay it is 0.3 cm at about 300°, which is what the atlas puts along the open edge. At the gauge it is 1.0 cm at 110°, nearly the opposite timing. So the harbour makes about 1.3 cm there and the wave from outside takes 0.3 cm of it away. A wrong wave from outside is unlikely to be the whole difference: by this arithmetic, which is not a run, it would have to be about 0.8 cm in the bay to close it, more than twice what the atlas has.
+- **The other shallow-water waves.** MS4 and MN4 are early too, by 46° and 30°, and MS4 is half the record's size. M6, which friction makes, is right: 1.17 cm at 342.7°, where the record has 1.38 cm at 340.2°. So the three quarter-day waves differ from the record in the same way, which points to one cause, and it is not friction.
+- **LINZ's tide table** ("How it compares"). By the table, the model's quarter-day waves are about right and the old record's are not.
+
+So the old record and the newer table disagree about M4, and the model sides with the table. What changed in forty years is not known here. Two candidates are the sea's level and the seabed. Half of the harbour inside the entrance is tidal flat (52 of the 109 km² of the model's mesh there is above chart datum), so the tide's shape depends on how high the sea stands over the flats.
+
+**The rule.**
+
+1. The model is of the harbour as it is now. Nothing in it is changed to bring M4 nearer the 1984 to 1985 record's. The record stays the check for the waves near once and twice a day.
+2. A change to the model is judged against LINZ's table as well as the record. To be taken up it must leave highs and lows no more than half a minute further from the table's, on average and in how much later highs are than lows, and leave the level over the thirteen waves the sun and moon raise no more than 0.1 cm further from the record's. And it must have a reason that does not come from either: a setting shown to be too coarse, or a figure someone has published.
+3. Two runs of 33 days are made, for information.
+   - **The sea of 1984 and 1985**: the same seabed with the sea 7 cm lower (`setup.py ... level=-0.07`). It asks whether a lower sea moves the model's M4 towards the old record's. It cannot be taken up, whatever it shows: the site predicts today's tide.
+   - **Half the time step**: 30 seconds in place of 60 (`dt=30`). It tests the arithmetic. If M4 at the gauge moves by more than 0.1 cm, or the ordinary peak off Home Point by more than 1%, the 60 second step is too coarse. Then a year is run at 30 seconds, and the site's file is rebuilt from it if it passes 2.
+4. Each run is set against the first 33 days of the year the site's file is from, which has the same start and the same open edge (`scripts/currents/trials.py`). Both are fitted the same way: the hours after the first three days, with thirteen waves (O1, K1, N2, M2, S2, Mm, MSf, MN4, M4, MS4, 2MN6, M6 and 2MS6). Thirty days cannot tell the others apart.
+
+How far a 30-day fit can be trusted was tried on the year's own output. The first 30 days give M4 as 0.99 cm at 111.2°, where the whole year's 25-wave fit gives 1.00 cm at 109.8°. Four other stretches of 30 days gave 0.99 to 1.03 cm and 107.2° to 110.3°. So a run has to move M4 by more than about 0.05 cm to be seen at all.
+
+### What the two runs showed
+
+Both ran on 5 December 2026, each on one node: 25 minutes for the lower sea and 33 for the half step. Each is set against the first 33 days of the site's year, all three fitted with the thirteen waves (`scripts/currents/trials.py`). The peak off Home Point is this fit's, at the model's own point, so it is not the figure the site prints.
+
+| | The site's year | Sea 7 cm lower | 30 second step |
+|---|---|---|---|
+| M4 at the gauge | 0.99 cm at 111.2° | 0.97 cm at 113.2° | 1.03 cm at 108.0° |
+| M4, moved by | | 0.04 cm | 0.07 cm |
+| M4, from the 1984 to 1985 record's | 0.79 cm | 0.76 cm | 0.85 cm |
+| MN4 | 0.39 cm at 103.1° | 0.39 cm at 105.1° | 0.41 cm at 98.7° |
+| MS4 | 0.34 cm at 213.2° | 0.33 cm at 215.6° | 0.36 cm at 209.5° |
+| M6 | 1.14 cm at 345.5° | 1.19 cm at 343.8° | 1.15 cm at 346.9° |
+| M2 | 88.01 cm at 221.4° | 88.02 cm at 221.3° | 87.96 cm at 221.4° |
+| Ordinary peak off Home Point | 1.078 m/s | 1.070 (-0.7%) | 1.055 (-2.1%) |
+| High waters, against the year's | | 0.07 min earlier | 0.08 min later |
+| Low waters, against the year's | | 0.17 min earlier | 0.22 min later |
+| The tide rises, falls | 374.9, 370.5 min | 375.0, 370.4 | 374.7, 370.6 |
+
+**The sea of 1984 and 1985.** A sea 7 cm lower moves the model's M4 by 0.04 cm, which is less than a 30-day fit can see. It does turn M4 and its two neighbours the way of the old record, but by 2° of the 36° between them. So the sea's level is not why the old record's M4 differs from the model's. Of the candidates that leaves the seabed, which in the model is from surveys of 1999 to 2025 with a dredged entrance, and the record itself. Neither can be tested with what is here. Nothing is taken up, as the rule said.
+
+**Half the time step.** M4 moved by 0.07 cm, under the rule's 0.1 cm, and away from the old record. High and low waters moved by a tenth and a fifth of a minute. The ordinary peak off Home Point fell by 2.1%, which is over the rule's 1%.
+
+**The rule misread that line, and the year at 30 seconds has not been run.** The rule took a smaller step to be the more exact one, so that any change on halving it would show 60 seconds to be too coarse. That was written without reading the model's manual on the point. The manual (schism-dev.github.io, "Grid generation" and "Typical workflow", read on 5 December 2026 after the runs) says otherwise:
+
+- The usual step is larger than ours: "100-400s step for barotropic applications".
+- The model has "a somewhat opposite requirement" to other models: the step must be large enough for the mesh (a number it calls CFL over 0.4), "otherwise numerical diffusion in ELM would ruin your results". ELM is the way the model carries the water's momentum along.
+- "For a given mesh, the errors changes with Δt in a nonlinear manner."
+
+So a change on halving the step does not say which step is nearer the truth. Smaller can be worse. On this mesh, by the manual's own formula with the depth at mean sea level, 60 seconds passes on all but 0.1% of the elements and 30 seconds on all but 1.2%, both on drying flats; the entrance is far inside (23 at 60 seconds). At 15 seconds 41% of the area fails, which is the open bay. At 120 and 240 seconds every element passes. No reason for the 60 seconds was written down when it was chosen, on 29 November 2026. It is under the manual's usual range and inside its requirement.
+
+**5. Added to the rule on 5 December 2026**, after the two runs above and before the two it is about. Two more runs of 33 days, at 120 and 240 seconds: both inside the manual's range. With the 30 and 60 second runs they show how the answer goes with the step.
+
+- If at 120 seconds the ordinary peak off Home Point is within 1% of the 60 second year's and M4 at the gauge within 0.1 cm, the step makes too little difference to act on. The 60 seconds stays, and the spread over the four runs is added to what is not known of the speeds.
+- If not, a year is run at 120 seconds, the smallest step inside the manual's range, and judged by 2. The manual's range is the published reason that 2 asks for. Whether the site's file is then rebuilt from it is put to the site's owner with both years' figures, because this rule has already misjudged once what a step trial shows.
+- Nothing is taken up from a run of 33 days, and nothing because it brings M4 nearer either record.
+
+### What the two step runs showed
+
+Both ran on 5 December 2026, after 5 was written and pushed: 19 minutes at 120 seconds and 14 at 240. Set against the first 33 days of the site's year as before.
+
+| Step | Ordinary peak off Home Point | M4 at the gauge | High waters, against the 60 second year's | Low waters |
+|---|---|---|---|---|
+| 30 s | 1.055 m/s (-2.1%) | 1.03 cm at 108.0° | 0.08 min later | 0.22 min later |
+| 60 s, the site's | 1.078 | 0.99 cm at 111.2° | | |
+| 120 s | 1.072 (-0.6%) | 0.96 cm at 114.3° | 0.20 min later | 0.04 min later |
+| 240 s | 1.026 (-4.8%) | 0.87 cm at 121.5° | 0.55 min later | 0.19 min later |
+
+- **By 5, the 60 seconds stays.** At 120 seconds the peak is within 1% of the year's (0.6%) and M4 within 0.1 cm (0.06 cm). Nothing is run for a year and nothing is rebuilt.
+- **The peak is highest at 60 seconds and falls on both sides.** That is the manual's "nonlinear manner". Half the step and four times the step both give a slower entrance. So the first rule's reading, that the smaller step is the truer, would have taken 2% off the site's speeds for no reason.
+- **What it adds to what is not known.** Over steps from half the site's to twice it, the ordinary peak off Home Point moves by 2%; at four times, by 5%. Friction's 6% either way is still the larger doubt.
+- **M4 moves with the step, steadily.** It is smaller and later as the step grows: 1.03 cm at 108° with 30 seconds, 0.87 cm at 122° with 240. At 240 seconds it is 0.12 cm nearer the old record's than the site's is. That is the arithmetic smoothing the wave, not the harbour, and by the rule nothing is taken up because it brings M4 nearer a record. It does say that M4's timing in the model is known no better than about 3° either way from this cause, which is 3 minutes.
+
+**Where this leaves M4.** The sea's level does not account for the old record's M4, nor does the time step, nor friction; the open edge would need more than twice the atlas's M4. The model agrees with LINZ's table for 2026. Nothing more is done until there is a modern level record to set it against. The regional council has one; whether it may be used has not been asked.
+
 ## The run of the tide in the forecast
 
 Since 3 December 2026 the panel gives the tidal current at one named place for each area of the forecast, hour by hour, and the best hours named beside each day leave slack water out. On trial, like the layer. `src/breamfish/tiderun.py` makes it; the limits are `config.TIDE_RUN`.
@@ -191,7 +307,7 @@ So of the three areas only the entrance has its tide rated. For the other two th
 
 **What is not known.**
 
-- In the model the current off Home Point turns about half an hour after high water at Marsden Point and 40 to 80 minutes after low water. No measurement here says whether that is right, and the wave that sets it (M4) is the one the model times worst.
+- In the model the current off Home Point turns about half an hour after high water at Marsden Point and 40 to 80 minutes after low water. No measurement of a current at the entrance says whether that is right. On a bank 6 km inside, on the one day that was measured, the model's turn came 3 to 30 minutes late ("A measured current"). The wave that sets it (M4) is the one where the model is furthest from the 1984 to 1985 gauge record, though not from LINZ's tide table ("How it compares").
 - That slack water fishes worse is what people who fish here say. Nothing on this site has tested it against catches.
 - One place stands for a whole area. A bank a few hundred metres from the channel turns at a different time.
 
@@ -216,6 +332,8 @@ Copy `data/currents/run/` to the cluster and run it ("The tide model" in the clu
 
 ```bash
 uv run python scripts/currents/compare.py new=data/currents/constants.npz   # against the gauge; more than one file to compare runs
+uv run python scripts/currents/highlow.py data/cache/linz_marsden_point_2026.csv new=data/currents/constants.npz   # against LINZ's high and low waters
+uv run python scripts/currents/measured.py data/currents/constants.npz S1.txt   # against the current measured on MacDonald Bank; the file is the paper's, see the script
 uv run python scripts/currents/check.py data/currents/constants.npz data/currents/about.json
 uv run python scripts/build_currents.py data/currents/constants.npz data/currents/about.json
 ```
