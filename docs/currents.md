@@ -109,7 +109,7 @@ How the file's times were read. It counts in "year days" and does not say from w
 | 0.030 | 1.65 cm | 0.81 cm, 28 min early | 1.00 m/s (-5.9%) | 0.93 (-5.7%) | 0.74 (-3.7%) |
 
 - 0.025 is the closest of the three to the gauge, so it stays.
-- The speeds at the entrance are known no better than about 6% either way, and in the open bay 1 to 2%.
+- The speeds at the entrance are known no better than about 6% either way, and in the open bay 1 to 2%. The time step adds about 2% ("What the two step runs showed").
 - Friction alone cannot bring M4 to the gauge record's. More of it brings M4's timing closer and takes its size further off; less does the opposite. By LINZ's table (above) the rise is 6.1 minutes longer than the fall; at the three values the model has 3.8, 5.2 and 5.8 minutes, so the table is nearest 0.025 and 0.030.
 - The forecast calls an hour slack under a quarter of the usual peak. Off Home Point 21.5%, 20.5% and 19.8% of the year is slack at the three values, so friction hardly moves it. In the channel off Marsden Point it is 34.6%, 29.1% and 24.0%, so there it does.
 - On MacDonald Bank (above) the three years, like for like, turn 14 minutes before the measured current on average at 0.020, 23 minutes after it at 0.025 and 45 after at 0.030. Their ebbs peak at 0.24 to 0.26, 0.22 to 0.23 and 0.20 to 0.21 m/s against the measured 0.29 to 0.30; their floods at 0.21 to 0.22, 0.19 to 0.20 and 0.18 to 0.19 against 0.15 to 0.18. So the turn sits between 0.020 and 0.025, the ebb asks for less friction and the flood for more. One day on one bank decides nothing, and nothing was changed for it.
@@ -258,6 +258,24 @@ So a change on halving the step does not say which step is nearer the truth. Sma
 - If at 120 seconds the ordinary peak off Home Point is within 1% of the 60 second year's and M4 at the gauge within 0.1 cm, the step makes too little difference to act on. The 60 seconds stays, and the spread over the four runs is added to what is not known of the speeds.
 - If not, a year is run at 120 seconds, the smallest step inside the manual's range, and judged by 2. The manual's range is the published reason that 2 asks for. Whether the site's file is then rebuilt from it is put to the site's owner with both years' figures, because this rule has already misjudged once what a step trial shows.
 - Nothing is taken up from a run of 33 days, and nothing because it brings M4 nearer either record.
+
+### What the two step runs showed
+
+Both ran on 5 December 2026, after 5 was written and pushed: 19 minutes at 120 seconds and 14 at 240. Set against the first 33 days of the site's year as before.
+
+| Step | Ordinary peak off Home Point | M4 at the gauge | High waters, against the 60 second year's | Low waters |
+|---|---|---|---|---|
+| 30 s | 1.055 m/s (-2.1%) | 1.03 cm at 108.0° | 0.08 min later | 0.22 min later |
+| 60 s, the site's | 1.078 | 0.99 cm at 111.2° | | |
+| 120 s | 1.072 (-0.6%) | 0.96 cm at 114.3° | 0.20 min later | 0.04 min later |
+| 240 s | 1.026 (-4.8%) | 0.87 cm at 121.5° | 0.55 min later | 0.19 min later |
+
+- **By 5, the 60 seconds stays.** At 120 seconds the peak is within 1% of the year's (0.6%) and M4 within 0.1 cm (0.06 cm). Nothing is run for a year and nothing is rebuilt.
+- **The peak is highest at 60 seconds and falls on both sides.** That is the manual's "nonlinear manner". Half the step and four times the step both give a slower entrance. So the first rule's reading, that the smaller step is the truer, would have taken 2% off the site's speeds for no reason.
+- **What it adds to what is not known.** Over steps from half the site's to twice it, the ordinary peak off Home Point moves by 2%; at four times, by 5%. Friction's 6% either way is still the larger doubt.
+- **M4 moves with the step, steadily.** It is smaller and later as the step grows: 1.03 cm at 108° with 30 seconds, 0.87 cm at 122° with 240. At 240 seconds it is 0.12 cm nearer the old record's than the site's is. That is the arithmetic smoothing the wave, not the harbour, and by the rule nothing is taken up because it brings M4 nearer a record. It does say that M4's timing in the model is known no better than about 3° either way from this cause, which is 3 minutes.
+
+**Where this leaves M4.** The sea's level does not account for the old record's M4, nor does the time step, nor friction; the open edge would need more than twice the atlas's M4. The model agrees with LINZ's table for 2026. Nothing more is done until there is a modern level record to set it against. The regional council has one; whether it may be used has not been asked.
 
 ## The run of the tide in the forecast
 
