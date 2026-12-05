@@ -212,43 +212,77 @@ def test_a_day_with_too_few_hours_or_a_wild_figure_has_no_temperature_to_use():
     assert habitat_hours.temperature_of(sea(day, low), day)["state"] == "ok"
 
 
-def test_an_hour_has_a_wind_only_when_every_cell_has_one_that_could_be_weather():
+def test_an_hour_has_a_wind_only_when_every_cell_in_use_has_one_that_could_be_weather(inputs):
     hours = window(1)
-    field = wind(hours, 14.0, 80, second=(6.5, 250))
-    assert habitat_hours.wind_at(field, hours[0]) == [(14.0, 80), (6.5, 250)]
-    assert habitat_hours.wind_at(None, hours[0]) is None
-    assert habitat_hours.wind_at(field, hours[0] - timedelta(hours=1)) is None
+
+    def at(field, t=hours[0]):
+        return habitat_hours.Wind(inputs, Tide(), field).at(t)
+
+    assert at(wind(hours, 14.0, 80, second=(6.5, 250))) == {0: (14.0, 80), 1: (6.5, 250)}
+    assert at(wind(hours, 14.0, 80), hours[0] - timedelta(hours=1)) is None
     limit = config.HABITAT_HOURS["wind_max_kn"]
     for speed, bearing in ((limit + 1, 80), (-1, 80), (14.0, 361), (14.0, -5), (None, 80)):
-        broken = wind(hours, 14.0, 80, second=(speed, bearing))
-        assert habitat_hours.wind_at(broken, hours[0]) is None
-    assert habitat_hours.wind_at(wind(hours, limit, 360), hours[0]) is not None
+        assert at(wind(hours, 14.0, 80, second=(speed, bearing))) is None
+    assert at(wind(hours, limit, 360)) is not None
 
 
 def test_a_days_wind_is_missing_or_light_or_marked_with_what_it_was_made_from(inputs):
     day = window(1)
-    factor = inputs.wind
-    assert factor.key == "wind_tide"
+
+    def of(field):
+        return habitat_hours.Wind(inputs, Tide(), field).of(day)
+
     none = {"state": "missing", "hours": 0, "made_from": None}
-    assert habitat_hours.wind_of(None, day, factor) == none
-    assert habitat_hours.wind_of(wind(day, 400, 90), day, factor) == none
+    assert none == habitat_hours.NO_WIND
+    assert of(wind(day, 400, 90)) == none
     # Under half the day's hours is not a day's wind; half is.
-    assert habitat_hours.wind_of(wind(day[:11], 15, 90), day, factor) == none | {"hours": 11}
-    assert habitat_hours.wind_of(wind(day[:12], 15, 90), day, factor)["state"] == "ok"
+    assert of(wind(day[:11], 15, 90)) == none | {"hours": 11}
+    assert of(wind(day[:12], 15, 90))["state"] == "ok"
     # A wind that never reaches the speed where it starts to count needs no working out.
-    starts = factor.spec["wind"]["points"][0][0]
-    light = {"state": "light", "hours": 24, "made_from": None}
-    assert habitat_hours.wind_of(wind(day, starts, 90), day, factor) == light
+    starts = inputs.wind.spec["wind"]["points"][0][0]
+    assert of(wind(day, starts, 90)) == {"state": "light", "hours": 24, "made_from": None}
     # One cell over that speed at one hour, and it does. The mark follows the wind.
     one = wind(day, starts, 90)
     one["points"][1][habitat_hours._WIND_KN][day[7]] = starts + 0.5
-    found = habitat_hours.wind_of(one, day, factor)
-    assert found["state"] == "ok" and found["hours"] == 24
-    assert found == habitat_hours.wind_of(one, day, factor)
+    found = of(one)
+    assert found["state"] == "ok" and found["hours"] == 24 and found == of(one)
     one["points"][1][habitat_hours._WIND_FROM][day[7]] = 100
-    assert habitat_hours.wind_of(one, day, factor)["made_from"] != found["made_from"]
-    # A species with no such factor has no wind to speak of.
-    assert habitat_hours.wind_of(wind(day, 15, 90), day, None)["state"] == "missing"
+    assert of(one)["made_from"] != found["made_from"]
+
+
+def test_a_wind_cell_no_point_takes_neither_counts_nor_gets_in_the_way(tmp_path, inputs):
+    day = window(1)
+    far = [-35.2, 173.9]  # well inland of the made-up bay
+
+    def with_far(field, speed, bearing):
+        return {
+            "points": field["points"]
+            + [
+                {
+                    "cell": far,
+                    habitat_hours._WIND_KN: dict.fromkeys(day, speed),
+                    habitat_hours._WIND_FROM: dict.fromkeys(day, bearing),
+                }
+            ]
+        }
+
+    calm = wind(day, 5, 90)
+    winds = habitat_hours.Wind(inputs, Tide(), with_far(calm, 30, 90))
+    assert winds.used == [0, 1] and winds.cell == [0, 1]
+    # A gale over the far cell is not a wind over the bay, and its changes change nothing.
+    assert winds.of(day) == {"state": "light", "hours": 24, "made_from": None}
+    blowing = wind(day, 15, 90)
+    marks = {
+        habitat_hours.Wind(inputs, Tide(), with_far(blowing, speed, 90)).of(day)["made_from"]
+        for speed in (3, 30, None, 900)
+    }
+    assert len(marks) == 1 and None not in marks
+    # A far cell with nothing in it does not cost the bay its hours.
+    index, document = publish_day(
+        tmp_path, inputs, Tide(), sea(day, 19.0), day, with_far(blowing, None, None)
+    )
+    assert index["days"][0]["wind"]["state"] == "ok" and index["wind"]["cells"] == 2
+    assert document.wind_at(0, at(*SHALLOW)) == habitat.stored(0.5)
 
 
 def test_the_tide_models_points_are_placed_from_its_grid_and_its_wet_mask():
@@ -420,6 +454,7 @@ def test_a_wind_against_a_running_tide_lowers_a_tidal_cell_by_the_formula(tmp_pa
     assert len(said["made_from"]) == 8
     assert index["days"][0]["wind"] == {key: said[key] for key in ("state", "hours", "made_from")}
     assert index["wind"]["max_kn"] == config.HABITAT_HOURS["wind_max_kn"]
+    assert index["wind"]["cells"] == 2
     assert len(day.wind) == len(day.tide) == 24 * 2
 
     cell = at(*SHALLOW)

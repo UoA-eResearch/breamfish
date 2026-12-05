@@ -294,9 +294,11 @@ export interface HabitatFactor {
 
 /**
  * A factor worked out for each hour of the forecast and laid over the season's index
- * (src/breamfish/habitat_hours.py). There are two kinds: one with a curve of its own that
- * counts where `counts` says (the tide), and one that mixes two seasons' curves of a
- * season's factor by how cold the water is (`cold`).
+ * (src/breamfish/habitat_hours.py). There are three kinds: one with a curve of its own that
+ * counts where `counts` says (the tide); one that mixes two seasons' curves of a season's
+ * factor by how cold the water is (`cold`); and one made of three curves multiplied
+ * together, which counts wherever the factor `counts_with` names does (the wind against
+ * the tide).
  */
 export interface HourlyFactor {
   key: string;
@@ -316,7 +318,25 @@ export interface HourlyFactor {
   /** The season's factor whose curves it mixes, and the season it mixes towards. */
   of?: string;
   towards?: Season;
+  /** The wind against the tide: the hourly factor it counts with, and by the same share. */
+  counts_with?: string;
+  /** What it gives with enough wind, dead against a running tide. Never lower. */
+  lowest?: number;
+  /** How much the wind counts, from 0 to 1, by its speed in knots. */
+  wind?: HourlyCurve;
+  /** How much it counts as against the tide, by its angle from dead against it. */
+  against?: HourlyCurve;
+  /** How much the tide counts as running, by the hour's net flow as a share of the usual peak. */
+  running?: HourlyCurve;
   evidence: { ref: string; says: string }[];
+}
+
+/** One of the curves an hourly factor is made of, with where its numbers come from. */
+export interface HourlyCurve {
+  unit: string;
+  points: Curve;
+  basis: string;
+  judgement: string;
 }
 
 /** A grid of the site's own, beside the manifest. */
@@ -356,6 +376,13 @@ export interface HabitatHoursDay {
    * figure fit to use, and the temperature factor was left at 1.
    */
   temperature: { state: "ok" | "missing" | "out_of_range"; sst_c: number | null; hours: number; cold: number | null };
+  /**
+   * The forecast wind the day is rated on. "missing": too few of its hours have a wind,
+   * and the wind against the tide was left at 1. "light": no wind strong enough to count
+   * all day, so it is 1 without being worked out. "ok": worked out, and `made_from`
+   * changes whenever the day's wind does. `hours` is how many of the day's hours had a wind.
+   */
+  wind: { state: "ok" | "light" | "missing"; hours: number; made_from: string | null };
 }
 
 /** /data/habitat_hours.json: the days the hourly index is published for. Written last. */
@@ -367,6 +394,8 @@ export interface HabitatHours {
   tide_version: string | null;
   on_trial: boolean;
   temperature: { what: string; range_c: [number, number] };
+  /** Where the wind comes from, and how many of the forecast's cells the tidal water takes. */
+  wind: { what: string; max_kn: number; cells: number };
   days: HabitatHoursDay[];
 }
 
@@ -388,9 +417,10 @@ export interface HabitatDay {
   day: { cells: string; count: number; index: string } | null;
   /**
    * Each hourly factor. "point": for each hour, its value at each point of the tide
-   * model. "day": one value for each cell of `day`, or null where it is 1 everywhere.
+   * model. "day": one value for each cell of `day`. Values of null are 1 everywhere;
+   * `state` says whether that is because there was nothing to work it out from.
    */
-  factors: Record<string, { by: "point" | "day"; state: string; values: string | null; cold?: number | null }>;
+  factors: Record<string, { by: "point" | "day"; state: string; values: string | null; cold?: number | null; hours?: number; made_from?: string | null }>;
 }
 
 export interface ValidationGroup {

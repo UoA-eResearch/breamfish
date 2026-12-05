@@ -335,7 +335,9 @@ def test_run_makes_the_hourly_habitat_index_from_the_same_hours_and_the_sea_fore
     # The wind is the public forecast's field, the one wind.json is made from.
     lattice = config.WIND_LATTICE
     assert len(field["points"]) == lattice["nrows"] * lattice["ncols"]
-    assert habitat_hours.wind_at(field, hours[13]) is not None
+    winds = habitat_hours.Wind(inputs, constants, field)
+    assert 4 < len(winds.used) < len(field["points"])  # the cells over the tidal water
+    assert winds.at(hours[13]) is not None and winds.of(hours[13:24])["hours"] == 11
     # The canned sea forecast holds twelve hours from 00:00 UTC, the window's fourteenth.
     assert len(marine) == 3
     found = habitat_hours.temperature_of(marine, hours[13:24])
@@ -361,9 +363,7 @@ def test_with_the_wind_field_down_the_hourly_index_is_made_without_the_wind(
     assert refresh.run(tmp_path, fake_get(responses), NOW) == 0
     *_, hours, _, field = no_habitat_hours[0]
     # No wind field, so no wind against the tide: that factor is left at 1.
-    assert field is None
-    inputs = habitat_hours.Inputs.load()
-    assert habitat_hours.wind_of(field, hours[13:24], inputs.wind)["state"] == "missing"
+    assert field is None and len(hours) > 24
 
 
 def test_a_fault_in_the_hourly_habitat_index_leaves_its_files_and_the_run_alone(

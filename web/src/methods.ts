@@ -9,7 +9,7 @@
 // server has published (/data/habitat_hours.json).
 
 import "./style.css";
-import { loadJson, type BoatsManifest, type CurrentsIndex, type Curve, type HabitatFactor, type HabitatHours, type HabitatManifest, type HourlyFactor, type PlanetBoats, type Season, type Status, type ValidationGroup } from "./data";
+import { loadJson, type BoatsManifest, type CurrentsIndex, type Curve, type HabitatFactor, type HabitatHours, type HabitatManifest, type HourlyCurve, type HourlyFactor, type PlanetBoats, type Season, type Status, type ValidationGroup } from "./data";
 import { fmtDay } from "./time";
 import { PLANET_BOATS_SOURCE, PLANET_BOATS_URL, describeMethod, usable } from "./planetboats";
 
@@ -103,7 +103,7 @@ function evidenceList(evidence: { ref: string; says: string }[], manifest: Habit
   return list;
 }
 
-/** One hourly factor: its curve, where it counts or how cold counts, and what it rests on. */
+/** One hourly factor: its curve or curves, where it counts or how cold counts, and what it rests on. */
 function hourlySection(factor: HourlyFactor, manifest: HabitatManifest): HTMLElement {
   const section = el("section", el("h3", factor.label));
   if (factor.confidence) section.append(el("p", el("strong", "How sure: "), factor.confidence, "."));
@@ -122,6 +122,26 @@ function hourlySection(factor: HourlyFactor, manifest: HabitatManifest): HTMLEle
     section.append(curveTable(factor.cold.points, factor.cold.unit, "The day's water", `How cold it counts as: at 1 a square scores what the ${factor.towards} ${factor.of} curve gives it`, "Cold"));
     said("What is published:", factor.cold.basis);
     said("What was decided here:", factor.cold.judgement);
+  }
+  if (factor.wind && factor.against && factor.running && factor.lowest != null) {
+    said("What is published:", factor.basis);
+    said("What was decided here:", factor.judgement);
+    section.append(
+      el(
+        "p",
+        `Three things are looked up for a square and an hour, each from 0 to 1, and multiplied together: how much the wind counts by its speed, how much it counts as against the tide by its angle, and how much the tide counts as running. With all three at 1 a square scores ${factor.lowest} on this factor, its lowest. With any one of them at 0 it scores 1, which changes nothing. Between, it falls in step with the three multiplied.`,
+      ),
+    );
+    const curves: [HourlyCurve, string, string][] = [
+      [factor.wind, "The forecast wind", "How much the wind counts, by its speed"],
+      [factor.against, "The wind's angle", "How much it counts as against the tide: 0 degrees is a wind from exactly where the water is going, 90 is square across it"],
+      [factor.running, "The hour's net flow", "How much the tide counts as running"],
+    ];
+    for (const [curve, what, caption] of curves) {
+      section.append(curveTable(curve.points, curve.unit, what, caption, "Counts"));
+      said("What is published:", curve.basis);
+      said("What was decided here:", curve.judgement);
+    }
   }
   said("", factor.note);
   said("What this cannot show:", factor.limits);
@@ -148,22 +168,31 @@ function renderHourly(manifest: HabitatManifest, hours: HabitatHours | null): No
     ),
     el(
       "p",
-      `The tide counts at ${cells.tide.toLocaleString("en-NZ")} of the 100 m squares, in full at ${cells.tide_in_full.toLocaleString("en-NZ")} of them: the harbour, its entrance and round the heads. Each takes the tide at the nearest of ${cells.tide_points.toLocaleString("en-NZ")} points of the site's own tide model, which is described further down this page.`,
+      `The tide counts at ${cells.tide.toLocaleString("en-NZ")} of the 100 m squares, in full at ${cells.tide_in_full.toLocaleString("en-NZ")} of them: the harbour, its entrance and round the heads. Each takes the tide at the nearest of ${cells.tide_points.toLocaleString("en-NZ")} points of the site's own tide model, which is described further down this page.${hourly.factors
+        .filter((f) => f.counts_with)
+        .map((f) => ` ${f.label} counts at the same squares, by the same share, from the tide at the same points.`)
+        .join("")}`,
     ),
   ];
   for (const factor of hourly.factors) out.push(hourlySection(factor, manifest));
   const usable = hours !== null && hours.schema === 1 && hours.version === hourly.version ? hours : null;
   if (usable) {
     const state = { ok: "", missing: "none in the forecast: left out", out_of_range: "outside the range used: left out" };
+    const wind = { ok: "worked out", light: "too light all day to count", missing: "too little of it in the forecast: left out" };
     out.push(
-      el("h3", "The water temperature each day is rated on"),
+      el("h3", "The water temperature and the wind each day is rated on"),
       el("p", `${usable.temperature.what}. A figure outside ${usable.temperature.range_c[0]} to ${usable.temperature.range_c[1]} °C is taken as a fault and left out.`),
+      el(
+        "p",
+        `${usable.wind.what}: ${usable.wind.cells} of those cells lie over the water where the tide counts. A speed over ${usable.wind.max_kn} knots is taken as a fault. An hour with no wind at one of those cells is left at 1, and a day with too few hours of wind is left out whole.`,
+      ),
       table(
-        ["Day", "Sea surface", "Counts as cold"],
+        ["Day", "Sea surface", "Counts as cold", "Wind against the tide"],
         usable.days.map((day) => {
           const { sst_c, cold } = day.temperature;
           const note = state[day.temperature.state];
-          return [fmtDay(Date.parse(day.hours[0])), sst_c == null ? "none" : `${sst_c.toFixed(1)} °C`, note || (cold == null ? "" : cold.toFixed(2))];
+          const short = day.wind.state === "ok" && day.wind.hours < day.hours.length ? `, from ${day.wind.hours} of the day's ${day.hours.length} hours` : "";
+          return [fmtDay(Date.parse(day.hours[0])), sst_c == null ? "none" : `${sst_c.toFixed(1)} °C`, note || (cold == null ? "" : cold.toFixed(2)), wind[day.wind.state] + short];
         }),
       ),
     );

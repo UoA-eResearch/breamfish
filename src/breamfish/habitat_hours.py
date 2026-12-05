@@ -117,45 +117,6 @@ def temperature_of(marine: list | None, day: list) -> dict:
     return {"state": state, "sst_c": sst, "hours": len(means)}
 
 
-def wind_at(field: dict | None, t) -> list[tuple[float, float]] | None:
-    """The forecast wind for an hour at every cell of the wind field, as (knots, the
-    bearing it blows from), or None if the hour has no wind fit to use.
-
-    An hour counts only when every cell has a speed and a direction that could be
-    weather: one cell short, and the hour is left out whole.
-    """
-    if not field:
-        return None
-    limit = config.HABITAT_HOURS["wind_max_kn"]
-    winds = []
-    for point in field["points"]:
-        speed, bearing = point[_WIND_KN].get(t), point[_WIND_FROM].get(t)
-        if speed is None or bearing is None or not (0 <= speed <= limit and 0 <= bearing <= 360):
-            return None
-        winds.append((speed, bearing))
-    return winds
-
-
-def wind_of(field: dict | None, day: list, factor: habitat.Factor | None) -> dict:
-    """The wind a day is rated on: whether there is one, and whether any of it counts.
-
-    "missing": the forecast has the wind for too few of the day's hours, and the wind
-    against the tide is left out for the whole day. "light": there is a wind, and at no
-    hour does any cell reach the speed at which it starts to count. "ok": it is worked
-    out, and "made_from" is a mark that changes whenever the day's wind does.
-    """
-    winds = [wind_at(field, t) for t in day]
-    held = sum(1 for hour in winds if hour is not None)
-    if factor is None or held < config.HABITAT_HOURS["wind_min_share"] * len(day) or not held:
-        return {"state": "missing", "hours": held, "made_from": None}
-    counts = factor.spec["wind"]["points"]
-    if not any(habitat.interpolate(counts, kn) > 0 for hour in winds if hour for kn, _ in hour):
-        return {"state": "light", "hours": held, "made_from": None}
-    cells = [point["cell"] for point in field["points"]]
-    mark = hashlib.sha256(json.dumps([cells, winds]).encode()).hexdigest()[:8]
-    return {"state": "ok", "hours": held, "made_from": mark}
-
-
 def positions(constants) -> list[tuple[float, float]]:
     """(latitude, longitude) of every wet point of the tide model, in the constants' order."""
     lats, lons = constants.meta["lats"], constants.meta["lons"]
@@ -175,21 +136,73 @@ def nearest_cell(cells: list, latitude: float, longitude: float) -> int:
     )
 
 
+# What is said of a day with no wind to go on.
+NO_WIND = {"state": "missing", "hours": 0, "made_from": None}
+
+
 class Wind:
     """The wind against the tide at the points the tidal cells take, an hour at a time.
 
     Each point takes the wind of the forecast's nearest cell: the cells are about 8 by
-    10 km, so the bay is four or five across, and that is all the detail there is.
+    10 km, so the bay is four or five across, and that is all the detail there is. Only
+    the cells some point takes are looked at, so a wind far inland or out to sea neither
+    counts nor gets in the way.
     """
 
     def __init__(self, inputs: Inputs, constants, field: dict):
         points = inputs.columns["points"]
         where = positions(constants)
-        cells = [point["cell"] for point in field["points"]]
+        self.cells = [point["cell"] for point in field["points"]]
         self.factor = inputs.wind
         self.field = field
-        self.cell = [nearest_cell(cells, *where[p]) for p in points]
+        self.cell = [nearest_cell(self.cells, *where[p]) for p in points]
+        self.used = sorted(set(self.cell))
         self.peak = [constants.usual_peak[p] for p in points]
+
+    def at(self, t) -> dict[int, tuple[float, float]] | None:
+        """The forecast wind for an hour at each cell in use, as (knots, the bearing it
+        blows from), or None if the hour has no wind fit to use.
+
+        An hour counts only when every cell in use has a speed and a direction that
+        could be weather: one cell short, and the hour is left out whole.
+        """
+        limit = config.HABITAT_HOURS["wind_max_kn"]
+        winds = {}
+        for k in self.used:
+            point = self.field["points"][k]
+            speed, bearing = point[_WIND_KN].get(t), point[_WIND_FROM].get(t)
+            if speed is None or bearing is None:
+                return None
+            if not (0 <= speed <= limit and 0 <= bearing <= 360):
+                return None
+            winds[k] = (speed, bearing)
+        return winds
+
+    def of(self, day: list) -> dict:
+        """The wind a day is rated on: whether there is one, and whether any of it counts.
+
+        "missing": the forecast has the wind for too few of the day's hours, and the wind
+        against the tide is left out for the whole day. "light": there is a wind, and at
+        no hour does any cell in use reach the speed at which it starts to count. "ok":
+        it is worked out, and "made_from" is a mark that changes whenever the day's wind
+        at those cells does.
+        """
+        winds = [self.at(t) for t in day]
+        held = sum(1 for hour in winds if hour is not None)
+        if held < config.HABITAT_HOURS["wind_min_share"] * len(day) or not held:
+            return NO_WIND | {"hours": held}
+        counts = self.factor.spec["wind"]["points"]
+        blows = any(
+            habitat.interpolate(counts, kn) > 0 for hour in winds if hour for kn, _ in hour.values()
+        )
+        if not blows:
+            return {"state": "light", "hours": held, "made_from": None}
+        said = [
+            [self.cells[k] for k in self.used],
+            [hour and [hour[k] for k in self.used] for hour in winds],
+        ]
+        mark = hashlib.sha256(json.dumps(said).encode()).hexdigest()[:8]
+        return {"state": "ok", "hours": held, "made_from": mark}
 
     def factors(self, day: list, flows: list) -> bytes | None:
         """For each hour of a day, the factor at each point, as stored values; None if
@@ -202,11 +215,11 @@ class Wind:
         out = bytearray()
         for t, (east, north) in zip(day, flows, strict=True):
             row = [FULL] * len(self.cell)
-            winds = wind_at(self.field, t)
-            windy = [habitat.interpolate(counts, kn) > 0 for kn, _ in winds or []]
-            for p, k in enumerate(self.cell if winds else ()):
+            winds = self.at(t) or {}
+            windy = {k for k, (kn, _) in winds.items() if habitat.interpolate(counts, kn) > 0}
+            for p, k in enumerate(self.cell):
                 speed = hypot(east[p], north[p])
-                if not windy[k] or not speed or not self.peak[p]:
+                if k not in windy or not speed or not self.peak[p]:
                     continue
                 going = degrees(atan2(east[p], north[p])) % 360
                 kn, blowing_from = winds[k]
@@ -398,7 +411,9 @@ def publish_into(
         )
     species = inputs.species
     version = meta["version"]
-    tide = winds = None
+    tide = None
+    # Which cell of the wind each point takes is the same all run.
+    winds = Wind(inputs, constants, field) if field and inputs.wind is not None else None
     listed = []
     for date, day in currents.local_days(hours).items():
         name = day_name(species.key, date, version)
@@ -411,7 +426,7 @@ def publish_into(
             cold = publish.rounded(habitat.how_cold(inputs.cold, temperature["sst_c"]), 2)
         temperature["cold"] = cold
         said = {"state": temperature["state"], "cold": cold}
-        wind = wind_of(field, day, inputs.wind)
+        wind = winds.of(day) if winds else dict(NO_WIND)
         blows = wind["state"] == "ok"
 
         path = published / name
@@ -440,7 +455,6 @@ def publish_into(
                 tide = tide or Tide(inputs, constants)
                 factors, flows = tide.day(day)
                 if blows:
-                    winds = winds or Wind(inputs, constants, field)
                     blown = winds.factors(day, flows)
             body = build_day(inputs, season, len(day), factors, cold, blown)
             body["factors"]["temperature"] |= said
@@ -483,6 +497,7 @@ def publish_into(
         "wind": {
             "what": "Open-Meteo forecast wind at 10 m: the model's own cells, the ones the "
             "wind on the map is drawn from. Each place takes the nearest cell",
+            "cells": len(winds.used) if winds else 0,
             "max_kn": config.HABITAT_HOURS["wind_max_kn"],
         },
         "days": listed,
