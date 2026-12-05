@@ -275,8 +275,8 @@ TIDE_RANGE = {"springs_m": 2.0, "neaps_m": 1.5}
 REACH_M = {"boat": None, "kayak": 3000, "shore": 150}
 
 # The habitat index by the hour (habitat_hours.py), on trial. The curves themselves are
-# in the species file; these are the limits on what the day's water temperature is taken
-# from. Both chosen here.
+# in the species file; these are the limits on what the day's water temperature and the
+# hour's wind are taken from. All chosen here.
 HABITAT_HOURS = {
     # A day's sea surface temperature is used only inside this range, in °C. Over the
     # one year looked at (December 2025 to December 2026) the forecast's figure for the
@@ -285,6 +285,13 @@ HABITAT_HOURS = {
     "sst_range_c": (8.0, 28.0),
     # A day needs a figure for at least this share of its hours, or it has none.
     "sst_min_share": 0.5,
+    # The wind an hour is rated on is the public forecast's, at the cells of the wind
+    # drawn on the map. A speed over this, in knots, is a broken value and not weather:
+    # the same figure the cluster's wind is held to (FINE_WIND_MAX_KN).
+    "wind_max_kn": FINE_WIND_MAX_KN,
+    # A day needs the wind for at least this share of its hours, or the wind against
+    # the tide is left out for the whole of it.
+    "wind_min_share": 0.5,
 }
 
 # When the index is checked against a place snapper were recorded, the place is taken
