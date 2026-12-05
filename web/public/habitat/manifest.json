@@ -459,6 +459,11 @@
    "url": "https://fs.fish.govt.nz/Doc/22952/11_51_FAR.pdf.ashx",
    "read": "the text searched for wind, and p. 6 (5 December 2026)"
   },
+  "wortmann2020": {
+   "citation": "Wortmann, J. (2020). Queensland rocky reef finfish harvest and catch rates. Department of Agriculture and Fisheries, Queensland. July 2020. CC BY 4.0.",
+   "url": "https://era.dpi.qld.gov.au/id/eprint/7486/1/Rocky%20reef%20catch%20rates%202020.pdf",
+   "read": "the text searched for wind, tide and moon, and pp. 1 to 3, 7, 8 and 11 (5 December 2026). The site answered the fetch with a bot check; the site owner fetched the file"
+  },
   "shears2023": {
    "citation": "Shears, N.; Evans, J.; Atkins, J. (2023). Long-term sea surface temperature measurements from the Leigh Marine Laboratory, northern New Zealand. The University of Auckland. Dataset, version 2. CC BY 4.0.",
    "url": "https://doi.org/10.17608/k6.auckland.24773262.v2",
@@ -799,7 +804,7 @@
   "on_trial": true,
   "summary": "On trial. A forecast of where in the bay, and at which hours, snapper are more likely to be caught: the season's habitat index with three things about the hour laid over it, how much the tide is moving, whether the wind is against it, and whether the water is cold. All three are rules of thumb from fishing here: no study that could be read measures any of them, and no record of catches has tested the forecast yet. It ranks the bay in five classes for each hour. It does not give the chance of a catch as a figure: that needs catch records to fit it to, and there are none yet.",
   "how": "The season's index, times each hourly factor raised to its weight over the weight of the season's factors. With every hourly factor at 1 it is the season's index exactly, and it is shown in the season's own classes.",
-  "version": "75af5166",
+  "version": "cf0eb6c3",
   "tide_version": "e651b9dc",
   "published": "habitat_hours.json",
   "grids": {
@@ -902,8 +907,8 @@
     "weight": 1.0,
     "counts_with": "tide",
     "lowest": 0.5,
-    "confidence": "Low: the site owner's decision from fishing here. No study of snapper catch with the wind against the tide was found",
-    "basis": "Nothing that could be read sets the catch or the feeding of snapper against a wind blowing against the tide. What was read about wind is about boats and people, not fish. In this region fewer boats come back to the ramps on windier days; the model that shows it holds the wind and the state of the tide as separate terms and never sets one against the other. On the west coast, wind direction and strength strongly influence whether people go fishing at all. The models of snapper landed per hour at ramps are offered wind speed, and no effect of it is given where that was read. Observers on charter boats wrote down the wind's strength and direction, and the report does not set the catch against them. That wind against a tidal stream makes a short, steep sea is what the site's comfort rating already goes by at the harbour entrance; no study was read for it here, and none says what it does to the fishing.",
+    "confidence": "Low: the site owner's decision from fishing here. No study of snapper catch with the wind against the tide was found, and the one that put wind alone into a model of snapper catch rates found no effect of it",
+    "basis": "Nothing that could be read sets the catch or the feeding of snapper against a wind blowing against the tide. What was read about wind is about boats and people, not fish. In this region fewer boats come back to the ramps on windier days; the model that shows it holds the wind and the state of the tide as separate terms and never sets one against the other. On the west coast, wind direction and strength strongly influence whether people go fishing at all. The models of snapper landed per hour at ramps are offered wind speed, and no effect of it is given where that was read. Observers on charter boats wrote down the wind's strength and direction, and the report does not set the catch against them. The one study read that did put wind into a model of snapper catch rates, commercial line fishing in Queensland with the day's mean wind, found that neither its speed nor its direction influenced them; it had no tide in it. So what is published, as far as it goes, is that wind by itself did not show in the catch. That wind against a tidal stream makes a short, steep sea is what the site's comfort rating already goes by at the harbour entrance; no study was read for it here, and none says what it does to the fishing.",
     "judgement": "The site owner's decision of 3 December 2026: wind against tide goes into the fish index too, not only the comfort rating. That it counts is theirs. Everything else was chosen here and is on trial: the three tables below, that their answers are multiplied together, and the 0.5. Multiplied, because the rule needs all three at once: enough wind, against the tide, and the tide running. With all three in full a square scores 0.5, which is what the tide factor gives it at a quarter of the usual peak: an hour of wind against a running tide is taken to cost as much as an hour of nearly slack water. That is a guess, and nothing was fitted. The wind is the public forecast's, at the model cell nearest the point of the tide model that a square takes. The current is the hour's net flow at that point: the moments either side of the hour are added as arrows, so an hour that holds the turn of the tide nets to almost nothing and no wind is against it.",
     "limits": "It knows the wind and the tide, not the sea they raise: no waves and no swell are in it, and it is the same for a boat at anchor and one drifting. The wind is a forecast model's, in cells about 8 by 10 km, land cells among them, so the wind in the harbour entrance may be a figure for the land beside it. The tide's direction is the site's own model's, which is on trial: on the one bank inside the harbour where it could be set beside a measured current, its bearing was 26 degrees from the measured one, some of which may be the meter's compass, and its turn of the tide 3 to 30 minutes late (docs/currents.md). That is why the wind counts as against the tide over a wide angle. It says nothing where the tide is too weak to be rated, which is most of the open bay. Nothing here has been tested against catches.",
     "wind": {
@@ -967,6 +972,10 @@
      {
       "ref": "maggs2026",
       "says": "The sheet that observers filled in on charter boats has places for the wind's strength and direction and the swell's height (appendix 2, p. 46). The report does not set the catch against any of them: the word wind appears nowhere else in it."
+     },
+     {
+      "ref": "wortmann2020",
+      "says": "Queensland, commercial line fishing logbooks 1988 to 2018: daily catch rates of snapper were standardised for wind speed and direction among other things (p. 3), with the wind a daily average from coastal weather stations (appendix A, p. 11). Wind speed and wind direction did not influence catch rates (p. 7). Against wind mattering by itself, as far as it goes: another stock and coast, commercial boats on offshore reefs, a day's mean wind, and no tide in the model, so nothing on wind against tide."
      }
     ]
    },

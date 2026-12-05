@@ -419,7 +419,7 @@ weight = 1.0
 counts_with = "tide"
 # What a square scores with enough wind, dead against a running tide.
 lowest = 0.5
-confidence = "Low: the site owner's decision from fishing here. No study of snapper catch with the wind against the tide was found"
+confidence = "Low: the site owner's decision from fishing here. No study of snapper catch with the wind against the tide was found, and the one that put wind alone into a model of snapper catch rates found no effect of it"
 basis = """
 Nothing that could be read sets the catch or the feeding of snapper against a wind \
 blowing against the tide. What was read about wind is about boats and people, not \
@@ -429,7 +429,11 @@ sets one against the other. On the west coast, wind direction and strength stron
 influence whether people go fishing at all. The models of snapper landed per hour at \
 ramps are offered wind speed, and no effect of it is given where that was read. \
 Observers on charter boats wrote down the wind's strength and direction, and the \
-report does not set the catch against them. That wind against a tidal stream makes a \
+report does not set the catch against them. The one study read that did put wind \
+into a model of snapper catch rates, commercial line fishing in Queensland with the \
+day's mean wind, found that neither its speed nor its direction influenced them; \
+it had no tide in it. So what is published, as far as it goes, is that wind by \
+itself did not show in the catch. That wind against a tidal stream makes a \
 short, steep sea is what the site's comfort rating already goes by at the harbour \
 entrance; no study was read for it here, and none says what it does to the fishing."""
 judgement = """
@@ -516,6 +520,10 @@ says = "Models of the number of snapper landed hourly at each surveyed ramp were
 [[factor.evidence]]
 ref = "maggs2026"
 says = "The sheet that observers filled in on charter boats has places for the wind's strength and direction and the swell's height (appendix 2, p. 46). The report does not set the catch against any of them: the word wind appears nowhere else in it."
+
+[[factor.evidence]]
+ref = "wortmann2020"
+says = "Queensland, commercial line fishing logbooks 1988 to 2018: daily catch rates of snapper were standardised for wind speed and direction among other things (p. 3), with the wind a daily average from coastal weather stations (appendix A, p. 11). Wind speed and wind direction did not influence catch rates (p. 7). Against wind mattering by itself, as far as it goes: another stock and coast, commercial boats on offshore reefs, a day's mean wind, and no tide in the model, so nothing on wind against tide."
 
 [[factor]]
 key = "temperature"
@@ -614,6 +622,11 @@ says = "Private boats in East Northland, the Hauraki Gulf and the Bay of Plenty,
 citation = "Hartill, B.; Vaughan, M.; Rush, N. (2011). Recreational harvest estimates for SNA 8 in 2006-07. New Zealand Fisheries Assessment Report 2011/51."
 url = "https://fs.fish.govt.nz/Doc/22952/11_51_FAR.pdf.ashx"
 read = "the text searched for wind, and p. 6 (5 December 2026)"
+
+[reference.wortmann2020]
+citation = "Wortmann, J. (2020). Queensland rocky reef finfish harvest and catch rates. Department of Agriculture and Fisheries, Queensland. July 2020. CC BY 4.0."
+url = "https://era.dpi.qld.gov.au/id/eprint/7486/1/Rocky%20reef%20catch%20rates%202020.pdf"
+read = "the text searched for wind, tide and moon, and pp. 1 to 3, 7, 8 and 11 (5 December 2026). The site answered the fetch with a bot check; the site owner fetched the file"
 
 [reference.shears2023]
 citation = "Shears, N.; Evans, J.; Atkins, J. (2023). Long-term sea surface temperature measurements from the Leigh Marine Laboratory, northern New Zealand. The University of Auckland. Dataset, version 2. CC BY 4.0."
