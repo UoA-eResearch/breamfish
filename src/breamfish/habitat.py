@@ -12,9 +12,9 @@ factors together, and every cell can show what each factor contributed.
 It is a habitat index: it ranks places, and nothing here knows how many fish there
 are.
 
-A factor marked hourly (the tide, the water temperature) is not part of that index. It
-is worked out for each hour of the forecast (habitat_hours.py) and laid over the
-season's index as the catch forecast, which is on trial. hourly_index below is the
+A factor marked hourly (the tide, the wind against it, the water temperature) is not
+part of that index. It is worked out for each hour of the forecast (habitat_hours.py)
+and laid over the season's index as the catch forecast, which is on trial. hourly_index below is the
 whole of how. The forecast is a ranking in the season's classes too: a figure for the
 chance of a catch would need catch records to fit it to.
 
@@ -161,14 +161,23 @@ def check_evidence(spec: dict, factor: Factor) -> None:
 
 
 def check_hourly(spec: dict, factors: tuple[Factor, ...], hourly: tuple[Factor, ...]) -> None:
-    """The same for the hourly factors. There are two kinds: a curve of its own, counted
-    where a second curve says (the tide), and a mix of two seasons' curves of one of the
-    season's factors (the water temperature)."""
+    """The same for the hourly factors. There are three kinds: a curve of its own, counted
+    where a second curve says (the tide); a mix of two seasons' curves of one of the
+    season's factors (the water temperature); and three curves multiplied together,
+    counted where another hourly factor is (the wind against the tide)."""
     for factor in hourly:
         if factor.weight <= 0:
             raise ValueError(f"{factor.key}: weight must be above zero")
         check_evidence(spec, factor)
-        if "cold" in factor.spec:
+        if "against" in factor.spec:
+            for table in ("wind", "against", "running"):
+                check_curve(f"{factor.key}.{table}", factor.spec.get(table, {}).get("points"))
+            if not 0 <= factor.spec.get("lowest", -1) < 1:
+                raise ValueError(f"{factor.key}: needs a lowest value from 0 to under 1")
+            where = [f for f in hourly if f.key == factor.spec.get("counts_with")]
+            if not where or "counts" not in where[0].spec:
+                raise ValueError(f"{factor.key}: must count with a factor that says where")
+        elif "cold" in factor.spec:
             check_curve(factor.key, factor.spec["cold"].get("points"))
             of = [f for f in factors if f.key == factor.spec.get("of") and f.seasonal]
             if not of or factor.spec.get("towards") not in spec["seasons"]:
@@ -253,6 +262,35 @@ def held_back(own: float, towards: float, cold: float) -> float:
     if own <= 0 or towards >= own:
         return 1.0
     return 1.0 - cold * (1.0 - towards / own)
+
+
+def off_against(wind_from: float, flowing_to: float) -> float:
+    """How far a wind is from dead against a current, in degrees from 0 to 180.
+
+    wind_from is where the wind blows from and flowing_to where the water is going, both
+    clockwise from north. A wind from exactly where the water is going meets it head on:
+    0. A wind going the same way as the water: 180.
+    """
+    return abs((wind_from - flowing_to + 180.0) % 360.0 - 180.0)
+
+
+def wind_against(factor: Factor, wind_kn: float, off_deg: float, share: float) -> float:
+    """The wind-against-tide factor for one hour at one place.
+
+    wind_kn is the wind's speed, off_deg how far it is from dead against the current
+    (off_against), and share the current as a share of its usual peak there. Each has
+    a table in the species file that says how much it counts, from 0 to 1; the three
+    are multiplied, so the factor is 1 unless all three hold at once: enough wind,
+    against the tide, and the tide running. With all three in full it is the factor's
+    lowest value. Never above 1: wind with the tide raises nothing.
+    """
+    spec = factor.spec
+    strength = (
+        interpolate(spec["wind"]["points"], wind_kn)
+        * interpolate(spec["against"]["points"], off_deg)
+        * interpolate(spec["running"]["points"], share)
+    )
+    return 1.0 - strength * (1.0 - spec["lowest"])
 
 
 def fifths(values: list[float]) -> list[float]:

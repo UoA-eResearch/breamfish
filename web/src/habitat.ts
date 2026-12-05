@@ -40,13 +40,19 @@ export interface HourlyPart {
   label: string;
   /** From 0 to 1; null where the factor does not apply or could not be worked out. */
   suitability: number | null;
-  /** Why there is no value: the tide is too weak here to count, or there was no temperature. */
-  why?: "no_tide" | "no_temperature" | "temperature_out_of_range";
+  /** Why there is no value: the tide is too weak here to count, or there was no wind or no temperature. */
+  why?: "no_tide" | "no_wind" | "no_temperature" | "temperature_out_of_range";
   /** The factor counts for less than its full weight at this cell. */
   inPart?: boolean;
+  /** The forecast wind is too light all day to count: the factor is 1 without being worked out. */
+  light?: boolean;
 }
 
 const bytes = (text: string): Uint8Array => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+
+/** What a day's file was made from that can change within the day: when this changes, so has the file. */
+const said = (entry: HabitatHoursDay): string =>
+  `${entry.temperature.state} ${entry.temperature.cold} ${entry.wind.state} ${entry.wind.made_from}`;
 
 /** A day's file, unpacked. */
 interface Day {
@@ -152,8 +158,8 @@ export class Habitat {
   }
 
   private async loadDay(entry: HabitatHoursDay): Promise<Day> {
-    // The same file is made again when the day's forecast temperature moves.
-    const key = `${entry.file} ${entry.temperature.state} ${entry.temperature.cold}`;
+    // The same file is made again when the day's forecast temperature or wind moves.
+    const key = `${entry.file} ${said(entry)}`;
     let loading = this.days.get(key);
     if (!loading) {
       loading = Promise.all([loadJson<HabitatDay>(`/data/${entry.file}`), this.loadTide()]).then(([data, tide]) => {
@@ -189,7 +195,7 @@ export class Habitat {
     const entry = this.dayOf(hour);
     if (!entry || !this.hourly) return null;
     const shown = this.shown;
-    if (shown?.hour === hour && shown.day.entry.temperature.cold === entry.temperature.cold) return shown;
+    if (shown?.hour === hour && said(shown.day.entry) === said(entry)) return shown;
     const [day, tide] = await Promise.all([this.loadDay(entry), this.loadTide(), this.loadSeason(entry.season)]);
     const n = day.entry.hours.indexOf(hour);
     if (n < 0) return null;
@@ -279,10 +285,13 @@ export class Habitat {
       const values = day.values.get(factor.key);
       if (published.by === "point") {
         const at = tide.point[cell];
-        if (!at || !values) part.why = "no_tide";
+        if (!at) part.why = "no_tide";
+        else if (published.state === "missing") part.why = "no_wind";
         else {
-          part.suitability = value(values[n * (values.length / day.entry.hours.length) + at - 1]);
+          // No values: the server found the factor to be 1 at every point all day.
+          part.suitability = values ? value(values[n * (values.length / day.entry.hours.length) + at - 1]) : 1;
           part.inPart = tide.weight[cell] < full;
+          part.light = published.state === "light";
         }
       } else if (published.state !== "ok") {
         part.why = published.state === "out_of_range" ? "temperature_out_of_range" : "no_temperature";

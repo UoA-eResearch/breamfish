@@ -69,9 +69,9 @@ LIMITS = [
     "It is for larger snapper, of about 27 cm and over. Small snapper use the harbour "
     "and its seagrass, and are not what this shows.",
     "The season's map knows nothing of the day. The catch forecast, which is on trial, adds "
-    "how much the tide is moving and whether the water is cold, each by a rule of thumb "
-    "from fishing here. Wind, bait in the water and the time of day are in neither, and "
-    "neither says what the fish are doing.",
+    "how much the tide is moving, whether the wind is against it and whether the water is "
+    "cold, each by a rule of thumb from fishing here. Waves and swell, bait in the water "
+    "and the time of day are in neither, and neither says what the fish are doing.",
     "The squares are 100 m across, and bottom type away from charted rock comes from "
     "a habitat map drawn at a coarse scale in 2010. A reef the chart and that map do "
     "not show is not here either.",
@@ -87,13 +87,18 @@ HOURLY_LIMITS = [
     "says how much likelier a catch is in one class than in the next, because no "
     "record of catches has been used to fit or to test it. It does not know how many "
     "snapper are in the bay.",
-    "Both of its factors are rules of thumb from fishing here. Nothing that could be "
-    "read measures snapper catch or feeding against the tide, or gives a temperature "
-    "at which snapper leave shallow water, and no record of catches has tested either.",
-    "It can only lower a square from its season's class. An hour with the tide running "
-    "and the water warm shows the season's map unchanged: that is the most it says.",
-    "Most of the open bay has too little tide for the tide to count, so there the map "
-    "changes with the hour only in the harbour, at its entrance and round the heads.",
+    "All three of its factors are rules of thumb from fishing here. Nothing that could be "
+    "read measures snapper catch or feeding against the tide or against a wind blowing "
+    "against it, or gives a temperature at which snapper leave shallow water, and no "
+    "record of catches has tested any of them.",
+    "It can only lower a square from its season's class. An hour with the tide running, "
+    "no wind against it and the water warm shows the season's map unchanged: that is the "
+    "most it says.",
+    "Most of the open bay has too little tide for the tide to count, and the wind against "
+    "the tide counts only where the tide does. So there the map changes with the hour "
+    "only in the harbour, at its entrance and round the heads.",
+    "The wind is a forecast model's, in cells about 8 by 10 km, and it is the wind alone: "
+    "the forecast knows nothing of the waves or the swell it raises.",
     "The classes are still the season's fifths of the bay, so at slack water less than "
     "a fifth of the map is in the highest class.",
     "The points along the shore, shown for shore fishing, stay the season's.",
@@ -380,7 +385,7 @@ def build_hourly(
         "on_trial": True,
         "summary": " ".join(spec["hourly"]["summary"].split()),
         "how": "The season's index, times each hourly factor raised to its weight over the "
-        "weight of the season's factors. With both hourly factors at 1 it is the season's "
+        "weight of the season's factors. With every hourly factor at 1 it is the season's "
         "index exactly, and it is shown in the season's own classes.",
         "version": version,
         "tide_version": tide_version,
@@ -400,7 +405,18 @@ def build_hourly(
         manifest["grids"]["tide_point"]["file"]: tide_point,
         manifest["grids"]["tide_weight"]["file"]: tide_weight,
     }
-    facts = cell_counts | {"rows": len(rows), "too_far": too_far, "version": version}
+    # The factors that count wherever the tide does, by the same share (the wind against it).
+    beside = [
+        f.label
+        for f in species.hourly
+        if by_tide is not None and f.spec.get("counts_with") == by_tide.key
+    ]
+    facts = cell_counts | {
+        "rows": len(rows),
+        "too_far": too_far,
+        "version": version,
+        "with_tide": beside,
+    }
     return Hourly(meta, body, grids_out, manifest, facts)
 
 
@@ -807,6 +823,13 @@ def report(species: habitat.Species, facts: dict, built: str) -> str:
         f"them, through {h['tide_points']:,} points of the tide model. "
         f"{h['too_far']:,} rated cells are too far from any point of the model to have "
         "a tide factor.",
+    ]
+    lines += [
+        f"- {label} counts at the same cells, by the same share, through the same points: "
+        "nothing where the tide is too weak to be rated."
+        for label in h["with_tide"]
+    ]
+    lines += [
         "- Cold water can lower "
         + ", ".join(f"{n:,} cells in {season}" for season, n in h["temperature"].items())
         + ".",

@@ -127,14 +127,21 @@ def run(data_dir: Path, get, now=None) -> int:
             currents.publish_into(published_dir, constants, hours, now)
         except (OSError, ValueError, KeyError) as error:
             log(f"currents.json left as it was: {error}")
-    # The catch forecast, on trial: the season's habitat index with the tide and the
-    # water temperature laid over it. It fetches nothing of its own. If any of it fails,
+    # The catch forecast, on trial: the season's habitat index with the tide, the wind
+    # against it and the water temperature laid over it. It fetches nothing of its own:
+    # the wind is the public forecast's field, never the cluster's. If any of it fails,
     # its files are left as they were and the map shows the season's index.
     try:
         if constants is None:
             raise ValueError("the tide's constants could not be read")
         habitat_hours.publish_into(
-            published_dir, habitat_hours.Inputs.load(), constants, marine["data"], hours, now
+            published_dir,
+            habitat_hours.Inputs.load(),
+            constants,
+            marine["data"],
+            hours,
+            now,
+            field["data"],
         )
     except (OSError, ValueError, KeyError) as error:
         log(f"habitat_hours.json left as it was: {error}")

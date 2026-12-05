@@ -96,6 +96,17 @@ def test_cold_water_takes_a_score_towards_the_other_curve_and_never_past_it():
     assert habitat.held_back(0.0, 0.0, 1.0) == 1.0
 
 
+def test_a_wind_is_dead_against_a_current_when_it_blows_from_where_the_water_is_going():
+    # Water going north-east (45) meets a north-easterly (a wind from 45) head on.
+    assert habitat.off_against(45, 45) == 0
+    assert habitat.off_against(225, 45) == 180  # a south-westerly blows with it
+    assert habitat.off_against(135, 45) == habitat.off_against(315, 45) == 90  # across
+    # Either side counts the same, and north is no edge.
+    assert habitat.off_against(350, 20) == habitat.off_against(20, 350) == 30
+    assert habitat.off_against(360, 0) == 0 and habitat.off_against(0, 359) == 1
+    assert all(0 <= habitat.off_against(a, b) <= 180 for a in range(0, 361, 7) for b in (0, 200))
+
+
 def test_stored_values_keep_two_hundred_steps_and_zero_for_nothing():
     assert habitat.stored(None) == 0 and habitat.unstored(0) is None
     assert habitat.stored(0.0) == 1 and habitat.stored(1.0) == 201
@@ -123,7 +134,7 @@ def test_the_snapper_file_loads_and_every_month_has_a_season(snapper):
     assert snapper.scientific_name == "Chrysophrys auratus"
     assert [f.key for f in snapper.factors] == ["depth", "bottom", "reef"]
     # The season's index is made of those three; these are laid over it hour by hour.
-    assert [f.key for f in snapper.hourly] == ["tide", "temperature"]
+    assert [f.key for f in snapper.hourly] == ["tide", "wind_tide", "temperature"]
     assert all(f.hourly for f in snapper.hourly) and not any(f.hourly for f in snapper.factors)
     assert snapper.season_of(11) == "spring" and snapper.season_of(12) == "summer"
     assert {snapper.season_of(m) for m in range(1, 13)} == set(snapper.seasons)
@@ -141,7 +152,8 @@ def test_every_number_in_the_snapper_file_has_a_source_or_owns_up(snapper):
         assert spec["confidence"] and spec["limits"], factor.key
         curves = list(spec["curve"].values()) if "curve" in spec else []
         curves += [spec] if "points" in spec else []
-        curves += [spec[table] for table in ("counts", "cold") if table in spec]
+        tables = ("counts", "cold", "wind", "against", "running")
+        curves += [spec[table] for table in tables if table in spec]
         assert curves or "scores" in spec, factor.key
         for curve in curves:
             assert curve["basis"].strip() and curve["judgement"].strip(), factor.key
@@ -200,6 +212,49 @@ def test_the_tide_suits_from_half_its_usual_peak_and_least_at_dead_slack(snapper
     assert habitat.interpolate(counts, 0.6) == 1.0
 
 
+def test_wind_against_tide_needs_wind_and_a_running_tide_and_the_two_opposed(snapper):
+    wind = snapper.factor("wind_tide")
+    lowest = wind.spec["lowest"]
+    assert lowest == 0.5 and wind.spec["counts_with"] == "tide"
+    # Enough wind, dead against a tide at its usual peak: the lowest value, and no lower
+    # for a gale.
+    assert habitat.wind_against(wind, 15, 0, 1.0) == lowest
+    assert habitat.wind_against(wind, 40, 0, 1.6) == lowest
+    # Any one of the three missing and it is 1: a light wind, slack water, a wind with
+    # the tide or square across it.
+    assert habitat.wind_against(wind, 9, 0, 1.0) == 1.0
+    assert habitat.wind_against(wind, 15, 0, 0.2) == 1.0
+    assert habitat.wind_against(wind, 15, 180, 1.0) == 1.0
+    assert habitat.wind_against(wind, 15, 90, 1.0) == 1.0
+    # Between, each counts in part, and the parts are multiplied.
+    assert habitat.wind_against(wind, 11, 0, 1.0) == pytest.approx(0.75)
+    assert habitat.wind_against(wind, 15, 75, 1.0) == pytest.approx(0.75)
+    assert habitat.wind_against(wind, 15, 0, 0.375) == pytest.approx(0.75)
+    assert habitat.wind_against(wind, 11, 75, 0.375) == pytest.approx(1 - 0.5**4)
+    # Generous about the angle: in full out to 60 degrees either side of dead against.
+    assert habitat.wind_against(wind, 15, 60, 1.0) == lowest
+    values = [habitat.wind_against(wind, 15, off, 1.0) for off in range(0, 181, 15)]
+    assert values == sorted(values) and all(lowest <= value <= 1 for value in values)
+
+
+def test_the_wind_factors_starting_figures_are_the_ones_the_site_already_uses(snapper):
+    from breamfish import config
+
+    wind = snapper.factor("wind_tide")
+    # In full from the comfort rating's wind against an ebb, as the approved plan says.
+    assert wind.spec["wind"]["points"][-1] == [config.MODIFIERS["ebb_wind_kn"], 1.0]
+    assert wind.spec["wind"]["points"][0][1] == 0.0
+    # No wind is against slack water; in full against what the forecast calls running.
+    assert wind.spec["running"]["points"] == [
+        [config.TIDE_RUN["slack_share"], 0.0],
+        [config.TIDE_RUN["running_share"], 1.0],
+    ]
+    # What it costs at most is what nearly slack water costs on the tide factor.
+    tide = snapper.factor("tide")
+    assert wind.spec["lowest"] == tide.suitability(config.TIDE_RUN["slack_share"], "")
+    assert wind.weight == tide.weight
+
+
 def test_cold_water_holds_the_shallows_back_and_does_nothing_in_winter(snapper):
     cold = snapper.factor("temperature")
     depth = snapper.factor(cold.spec["of"])
@@ -236,6 +291,10 @@ def test_a_broken_species_file_is_refused(tmp_path, snapper):
         'towards = "winter"': 'towards = "midwinter"',
         "points = [[0.1, 0.0], [0.2, 1.0]]": "points = [[0.2, 0.0], [0.1, 1.0]]",
         "within_m = 300": "within_m = 0",
+        "lowest = 0.5": "lowest = 1.0",  # a wind against the tide that lowers nothing
+        'counts_with = "tide"': 'counts_with = "depth"',  # depth does not say where
+        "points = [[60, 1.0], [90, 0.0]]": "points = [[90, 1.0], [60, 0.0]]",
+        "[factor.running]": "[factor.runs]",
         "points = [[0, 1.0], [100, 0.9], [300, 0.6], [700, 0.4]]": "points = [[0, 1.0], "
         "[300, 0.9], [100, 0.6]]",  # values out of order
         'ref = "egli2004"': 'ref = "nobody2099"',

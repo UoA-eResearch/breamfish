@@ -52,8 +52,9 @@ autumn = [3, 4, 5]
 winter = [6, 7, 8]
 spring = [9, 10, 11]
 
-# The catch forecast: the season's index with the hour's tide and water temperature laid
-# over it. Its two factors are at the end of this file, marked hourly.
+# The catch forecast: the season's index with the hour's tide, the wind against it and
+# the day's water temperature laid over it. Its three factors are at the end of this
+# file, marked hourly.
 #
 # The name is the site owner's decision of 5 December 2026: the fish layer is to be
 # worded as a catch forecast or catch probability and not left as a comfort estimate
@@ -64,10 +65,10 @@ spring = [9, 10, 11]
 label = "Catch forecast"
 summary = """
 On trial. A forecast of where in the bay, and at which hours, snapper are more likely \
-to be caught: the season's habitat index with two things about the hour laid over it, \
-how much the tide is moving and whether the water is cold. Both are rules of thumb \
-from fishing here: no study that could be read measures either, and no record of \
-catches has tested the forecast yet. It ranks the bay in five classes for each hour. \
+to be caught: the season's habitat index with three things about the hour laid over \
+it, how much the tide is moving, whether the wind is against it, and whether the water \
+is cold. All three are rules of thumb from fishing here: no study that could be read \
+measures any of them, and no record of catches has tested the forecast yet. It ranks the bay in five classes for each hour. \
 It does not give the chance of a catch as a figure: that needs catch records to fit \
 it to, and there are none yet."""
 
@@ -308,13 +309,13 @@ says = "In an estuary, tagged snapper moved hundreds of metres a day within smal
 ref = "egli2004"
 says = "Of snapper tracked at Leigh in 2001 and 2002, some stayed all year, some left for good and some came back after up to 83 days away. Abstract only."
 
-# --- By the hour: the tide and the water temperature ------------------------------------
+# --- By the hour: the tide, the wind against it and the water temperature ---------------
 #
-# The three factors above make the season's index. The two below are worked out for each
-# hour of the forecast and laid over it, as the catch forecast. Both are
-# on trial, and both rest on the site owner's judgement from fishing here, because
-# nothing that could be read measures either (the tide was read for on 3 December 2026,
-# the temperature on 5 December 2026).
+# The three factors above make the season's index. The three below are worked out for
+# each hour of the forecast and laid over it, as the catch forecast. All are on trial,
+# and all rest on the site owner's judgement from fishing here, because nothing that
+# could be read measures any of them (the tide was read for on 3 December 2026, the
+# temperature and the wind on 5 December 2026).
 #
 # An hourly factor can only take a square down from its season's index: at 1 it changes
 # nothing. Its logarithm, times its weight, is added to the season's sum, and the sum is
@@ -405,6 +406,124 @@ says = "First-year snapper under about 70 mm at a reef in Whangateau Harbour, fi
 [[factor.evidence]]
 ref = "parsons2018"
 says = "Newly settled snapper at artificial seagrass on MacDonald Bank, inside Whangārei Harbour: a larger share of the fish were up in the water column on flood tides than on ebb tides, their number did not differ, and the link with the water's speed was weak. Small juveniles and shelter from the flow, not feeding or catch."
+
+[[factor]]
+key = "wind_tide"
+label = "Wind against tide"
+hourly = true
+input = "wind_against_tide"
+unit = "from 1 (not against the tide) to the lowest value"
+weight = 1.0
+# It counts where the tide factor counts and by as much: its weight is multiplied by the
+# same share, so where the tide is too weak to be rated the wind against it is nothing.
+counts_with = "tide"
+# What a square scores with enough wind, dead against a running tide.
+lowest = 0.5
+confidence = "Low: the site owner's decision from fishing here. No study of snapper catch with the wind against the tide was found, and the one that put wind alone into a model of snapper catch rates found no effect of it"
+basis = """
+Nothing that could be read sets the catch or the feeding of snapper against a wind \
+blowing against the tide. What was read about wind is about boats and people, not \
+fish. In this region fewer boats come back to the ramps on windier days; the model \
+that shows it holds the wind and the state of the tide as separate terms and never \
+sets one against the other. On the west coast, wind direction and strength strongly \
+influence whether people go fishing at all. The models of snapper landed per hour at \
+ramps are offered wind speed, and no effect of it is given where that was read. \
+Observers on charter boats wrote down the wind's strength and direction, and the \
+report does not set the catch against them. The one study read that did put wind \
+into a model of snapper catch rates, commercial line fishing in Queensland with the \
+day's mean wind, found that neither its speed nor its direction influenced them; \
+it had no tide in it. So what is published, as far as it goes, is that wind by \
+itself did not show in the catch. That wind against a tidal stream makes a \
+short, steep sea is what the site's comfort rating already goes by at the harbour \
+entrance; no study was read for it here, and none says what it does to the fishing."""
+judgement = """
+The site owner's decision of 3 December 2026: wind against tide goes into the fish \
+index too, not only the comfort rating. That it counts is theirs. Everything else was \
+chosen here and is on trial: the three tables below, that their answers are multiplied \
+together, and the 0.5. Multiplied, because the rule needs all three at once: enough \
+wind, against the tide, and the tide running. With all three in full a square scores \
+0.5, which is what the tide factor gives it at a quarter of the usual peak: an hour of \
+wind against a running tide is taken to cost as much as an hour of nearly slack water. \
+That is a guess, and nothing was fitted. The wind is the public forecast's, at the \
+model cell nearest the point of the tide model that a square takes. The current is the \
+hour's net flow at that point: the moments either side of the hour are added as arrows, \
+so an hour that holds the turn of the tide nets to almost nothing and no wind is \
+against it."""
+limits = """
+It knows the wind and the tide, not the sea they raise: no waves and no swell are in \
+it, and it is the same for a boat at anchor and one drifting. The wind is a forecast \
+model's, in cells about 8 by 10 km, land cells among them, so the wind in the harbour \
+entrance may be a figure for the land beside it. The tide's direction is the site's \
+own model's, which is on trial: on the one bank inside the harbour where it could be \
+set beside a measured current, its bearing was 26 degrees from the measured one, some \
+of which may be the meter's compass, and its turn of the tide 3 to 30 minutes late \
+(docs/currents.md). That is why the wind counts as against the tide over a wide angle. It \
+says nothing where the tide is too weak to be rated, which is most of the open bay. \
+Nothing here has been tested against catches."""
+
+# How much the wind counts, by its speed.
+[factor.wind]
+unit = "kn"
+points = [[10, 0.0], [12, 1.0]]
+basis = """
+Nothing is published on it for snapper. 12 knots is the wind at which this site's \
+comfort rating lowers an hour at the harbour entrance when it blows onto a strong ebb: \
+a figure of the site's own, not a measurement. The one model of fishing effort read \
+puts wind in four classes, the lowest of them under 11 knots, which is about boats \
+going out and not about fish."""
+judgement = """
+The plan the site owner approved on 3 December 2026 starts from the comfort rating's \
+12 knots: at or over it the wind counts in full. Chosen here: it begins to count at 10 \
+knots, with a straight line between, so that a tenth of a knot in a forecast does not \
+switch a square's class on and off. The 10 is a guess. A stronger wind counts for no \
+more than 12 knots does."""
+
+# How much the wind counts as against the tide, by how far it is from dead against it:
+# 0 degrees is a wind from exactly where the water is going, 90 is square across it.
+[factor.against]
+unit = "degrees from dead against"
+points = [[60, 1.0], [90, 0.0]]
+basis = """
+Nothing is published on it. The comfort rating does not use an angle at all: at the \
+entrance it asks only whether the wind is onshore while the tide ebbs."""
+judgement = """
+Chosen here, and generous on purpose: in full out to 60 degrees either side of dead \
+against, none from square across the tide, a straight line between. Wide because the \
+tide model's direction is not exact (see the limits), and because the wind is one \
+figure for a cell several kilometres across."""
+
+# How much the current counts as running, by the hour's net flow as a share of the
+# usual peak there.
+[factor.running]
+unit = "share of the usual peak"
+points = [[0.25, 0.0], [0.5, 1.0]]
+basis = """
+Nothing is published on it. The two shares are the ones the forecast and the tide \
+factor already use: under a quarter of the usual peak is slack, the site owner's rule \
+of 3 December 2026, and from a half the forecast calls the tide running."""
+judgement = """
+Chosen here: no wind is against a slack tide, the wind counts in full against a tide \
+at half its usual peak or more, and a straight line between."""
+
+[[factor.evidence]]
+ref = "bian2015"
+says = "Boats returning to 26 ramps from Northland to the Bay of Plenty, the ramps at Parua Bay among them, modelled against the day's mean wind at an airport in four classes (under 11 knots, 11 to under 17, 17 to under 22, 22 and over; p. 11): levels of fishing effort decline significantly with increasing wind speed (p. 20), and traffic is generally higher with lower wind speeds, especially when the wind is offshore (p. 13). In the earlier analysis it builds on, wind speed ranked above the tide among the effects (p. 17). The model adds its wind term, speed by onshore or offshore, and its tide term separately (appendix, p. 40): nothing in it sets the wind against the tide. This is boats coming back, not catch."
+
+[[factor.evidence]]
+ref = "hartill2011"
+says = "The west coast, 2006-07: wind direction and strength strongly influence a fisher's tendency to go fishing, and survey days were moved because strong onshore winds would have suppressed all forms of fishing effort (p. 6). Whether people go, not what they catch, and another coast. Nothing on the tide."
+
+[[factor.evidence]]
+ref = "plenary2022"
+says = "Models of the number of snapper landed hourly at each surveyed ramp were offered wind speed and tidal state as explanatory variables (section 1.2.3, p. 1529). No effect of the wind is given there, and the two are not said to have been set against each other."
+
+[[factor.evidence]]
+ref = "maggs2026"
+says = "The sheet that observers filled in on charter boats has places for the wind's strength and direction and the swell's height (appendix 2, p. 46). The report does not set the catch against any of them: the word wind appears nowhere else in it."
+
+[[factor.evidence]]
+ref = "wortmann2020"
+says = "Queensland, commercial line fishing logbooks 1988 to 2018: daily catch rates of snapper were standardised for wind speed and direction among other things (p. 3), with the wind a daily average from coastal weather stations (appendix A, p. 11). Wind speed and wind direction did not influence catch rates (p. 7). Against wind mattering by itself, as far as it goes: another stock and coast, commercial boats on offshore reefs, a day's mean wind, and no tide in the model, so nothing on wind against tide."
 
 [[factor]]
 key = "temperature"
@@ -499,6 +618,16 @@ says = "Private boats in East Northland, the Hauraki Gulf and the Bay of Plenty,
 
 # --- References -------------------------------------------------------------------------
 
+[reference.hartill2011]
+citation = "Hartill, B.; Vaughan, M.; Rush, N. (2011). Recreational harvest estimates for SNA 8 in 2006-07. New Zealand Fisheries Assessment Report 2011/51."
+url = "https://fs.fish.govt.nz/Doc/22952/11_51_FAR.pdf.ashx"
+read = "the text searched for wind, and p. 6 (5 December 2026)"
+
+[reference.wortmann2020]
+citation = "Wortmann, J. (2020). Queensland rocky reef finfish harvest and catch rates. Department of Agriculture and Fisheries, Queensland. July 2020. CC BY 4.0."
+url = "https://era.dpi.qld.gov.au/id/eprint/7486/1/Rocky%20reef%20catch%20rates%202020.pdf"
+read = "the text searched for wind, tide and moon, and pp. 1 to 3, 7, 8 and 11 (5 December 2026). The site answered the fetch with a bot check; the site owner fetched the file"
+
 [reference.shears2023]
 citation = "Shears, N.; Evans, J.; Atkins, J. (2023). Long-term sea surface temperature measurements from the Leigh Marine Laboratory, northern New Zealand. The University of Auckland. Dataset, version 2. CC BY 4.0."
 url = "https://doi.org/10.17608/k6.auckland.24773262.v2"
@@ -517,17 +646,17 @@ read = "full text (5 December 2026)"
 [reference.bian2015]
 citation = "Bian, R.; Hartill, B. (2015). Modelling of recreational fishing effort in QMA 1 from 1970 to 2009. New Zealand Fisheries Assessment Report 2015/26."
 url = "https://webstatic.niwa.co.nz/library/FAR2015-26.pdf"
-read = "the text searched for tide, and the passages cited (3 December 2026)"
+read = "the text searched for tide and for wind, and the passages cited (3 and 5 December 2026)"
 
 [reference.plenary2022]
 citation = "Fisheries New Zealand (2022). Fisheries Assessment Plenary, May 2022: stock assessments and stock status. Snapper (SNA 1)."
 url = "https://fs.fish.govt.nz/Doc/25250/85B%20SNA1%202022.pdf.ashx"
-read = "the text searched for tide and for temperature, and section 1.2.3 (3 and 5 December 2026)"
+read = "the text searched for tide, for temperature and for wind, and section 1.2.3 (3 and 5 December 2026)"
 
 [reference.maggs2026]
 citation = "Maggs, J.Q.; Holdsworth, J.C.; Curtis, S.; Evans, O.E.; Bodie, C.E.H.; Madden, B.K. (2026). Characterisation of recreational fishing activity for snapper and estimating release mortality for SNA 1. New Zealand Fisheries Assessment Report 2026/20."
 url = "https://fs.fish.govt.nz/Doc/26245/FAR-2026-20-Characterisation-of-recreational-fishing-activity-for-snapper-and-estimating-release-mortality-SNA1.pdf.ashx"
-read = "the text searched for tide, temperature, season and month; pp. 21 to 23 and 35 (3 and 5 December 2026)"
+read = "the text searched for tide, temperature, season, month and wind; pp. 21 to 23, 35 and 46 (3 and 5 December 2026)"
 
 [reference.plenary2024]
 citation = "Fisheries New Zealand (2024). Fisheries Assessment Plenary, May 2024: stock assessments and stock status. Snapper (SNA), introduction."

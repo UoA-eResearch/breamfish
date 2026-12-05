@@ -207,16 +207,20 @@ function describeHabitat(point: HabitatPoint, habitat: Habitat, style: Style): H
   // The hour's factors, each as the server published it. One with no value was left out.
   const aside: Record<NonNullable<HourlyPart["why"]>, string> = {
     no_tide: "Too little tide here to count",
+    no_wind: "No wind in the forecast for this day, so left out",
     no_temperature: "No water temperature in the forecast, so left out",
     temperature_out_of_range: "The forecast's water temperature looks wrong, so left out",
   };
+  let weakSaid = false;
   for (const part of hourly?.factors ?? []) {
     const dd = el("dd");
     if (part.suitability == null) {
       dd.append(el("small", part.why ? aside[part.why] : "Left out"));
     } else {
       dd.append(bar(part.suitability));
-      if (part.inPart) dd.append(el("small", "Counts for less here: the tide is weak"));
+      if (part.light) dd.append(el("small", "The forecast wind is too light all day to count"));
+      if (part.inPart) dd.append(el("small", weakSaid ? "Counts for less here too" : "Counts for less here: the tide is weak"));
+      weakSaid ||= !!part.inPart;
       if (part.key === "temperature" && hourly?.sstC != null) dd.append(el("small", `Open bay, at the surface: ${hourly.sstC.toFixed(1)} °C in the forecast`));
     }
     rows.append(el("dt", part.label), dd);
@@ -236,7 +240,7 @@ function describeHabitat(point: HabitatPoint, habitat: Habitat, style: Style): H
   link.href = hourly ? `${METHODS}#hourly` : METHODS;
   note.append(
     hourly
-      ? "Where snapper are more likely to be caught this hour: the season's ranking of the bay with the tide and the day's water temperature laid over it. Rules of thumb, not yet tested against catches. A ranking, not a chance of a catch. "
+      ? "Where snapper are more likely to be caught this hour: the season's ranking of the bay with the tide, the wind against it and the day's water temperature laid over it. Rules of thumb, not yet tested against catches. A ranking, not a chance of a catch. "
       : "Ranked against the rest of the bay this season: where the seabed suits snapper, not what the day will do. ",
     link,
     ".",
@@ -1129,7 +1133,7 @@ export class BayMap {
         if (hourShown) {
           note.replaceChildren(
             el("span", "on trial", "trial"),
-            ` The catch forecast for ${whenOf(hourShown)}: where snapper are more likely to be caught, from the ${this.habitat.seasonShown} habitat index with the tide's movement and the day's water temperature laid over it. Slack water and cold water lower a square; nothing raises one. Rules of thumb from fishing here, not yet tested against catches: a ranking, not a chance of a catch. `,
+            ` The catch forecast for ${whenOf(hourShown)}: where snapper are more likely to be caught, from the ${this.habitat.seasonShown} habitat index with the tide's movement, the wind against it and the day's water temperature laid over it. Slack water, a wind against a running tide and cold water lower a square; nothing raises one. Rules of thumb from fishing here, not yet tested against catches: a ranking, not a chance of a catch. `,
             link,
             ".",
           );

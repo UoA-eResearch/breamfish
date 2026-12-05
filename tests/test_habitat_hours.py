@@ -2,7 +2,8 @@
 
 The bay is 12 cells square and all sea, sand, far from reef. It deepens eastwards by 3 m
 a cell. The tide model has two points where the tide runs hard: one in 6 m of water and
-one in 30 m. The made-up tide runs at a share of its usual peak that is set hour by hour.
+one in 30 m. The made-up tide runs due east at a share of its usual peak that is set hour
+by hour. The made-up wind has two cells, one nearest each of the tide's points.
 """
 
 import base64
@@ -21,6 +22,11 @@ SHALLOW, DEEP = (6, 2), (6, 10)  # (row, col) of the two cells with a tide point
 # 13:00 on 15 September 2026 in New Zealand: spring, and before daylight time.
 NOW = datetime(2026, 9, 15, 1, 0, tzinfo=UTC)
 FULL = habitat.stored(1.0)
+# Where the tide model's two points are, and the wind's two cells: the first cell is the
+# nearer to the shallow point and the second to the deep one.
+TIDE_LATS, TIDE_LONS = [-35.85], [174.50, 174.70]
+WIND_CELLS = ([-35.84, 174.52], [-35.86, 174.69])
+EASTERLY, WESTERLY, NORTHERLY = 90, 270, 0  # where a wind blows from
 
 
 def at(row, col):
@@ -31,7 +37,8 @@ class Tide:
     """Constants whose current at every point is a set share of its usual peak, by hour."""
 
     def __init__(self, shares=None, version="feedf00d"):
-        self.meta = {"version": version}
+        self.meta = {"version": version, "lats": TIDE_LATS, "lons": TIDE_LONS}
+        self.mask = bytes([0b11000000])  # both places of the grid are wet
         self.usual_peak = [0.6, 0.6]  # knots
         self.u = [list(self.usual_peak)]
         self.v = [[0.0, 0.0]]
@@ -43,6 +50,18 @@ class Tide:
         # The moments of an hour are within half an hour of it: all take the hour's share.
         hour = (t + timedelta(minutes=30)).replace(minute=0, second=0, microsecond=0)
         return [self.shares.get(hour, 1.0)]
+
+
+class Turning(Tide):
+    """A tide that runs east at its usual peak until a moment and west from then on."""
+
+    def __init__(self, turn):
+        super().__init__()
+        self.turn = turn
+
+    def weights(self, t):
+        self.asked += 1
+        return [1.0 if t < self.turn else -1.0]
 
 
 @pytest.fixture(scope="module")
@@ -75,6 +94,22 @@ def sea(hours, degrees):
     return [{habitat_hours._SST: dict.fromkeys(hours, degrees)}]
 
 
+def wind(hours, kn, bearing, second=None):
+    """A wind field with the same wind every hour: kn from bearing at both cells, or at
+    the first alone when `second` gives the other cell its own (kn, bearing)."""
+    winds = [(kn, bearing), second or (kn, bearing)]
+    return {
+        "points": [
+            {
+                "cell": list(cell),
+                habitat_hours._WIND_KN: dict.fromkeys(hours, speed),
+                habitat_hours._WIND_FROM: dict.fromkeys(hours, blowing_from),
+            }
+            for cell, (speed, blowing_from) in zip(WIND_CELLS, winds, strict=True)
+        ]
+    }
+
+
 def window(days=2):
     return publish.window(NOW)[: 24 * days]
 
@@ -97,6 +132,8 @@ class Day:
         self.index = base64.b64decode(document["index"])
         self.tide = base64.b64decode(document["factors"]["tide"]["values"])
         self.points = len(columns["points"])
+        blown = document["factors"]["wind_tide"]["values"]
+        self.wind = base64.b64decode(blown) if blown else None
         self.cold_cells, self.cold, self.day_index = [], b"", b""
         if document["day"]:
             mask = base64.b64decode(document["day"]["cells"])
@@ -115,13 +152,18 @@ class Day:
     def tide_at(self, hour, cell):
         return self.tide[hour * self.points + self.point[cell] - 1]
 
+    def wind_at(self, hour, cell):
+        if self.wind is None:  # 1 everywhere
+            return FULL
+        return self.wind[hour * self.points + self.point[cell] - 1]
+
     def cold_at(self, cell):
         return self.cold[self.cold_cells.index(cell)] if cell in self.cold_cells else FULL
 
 
-def publish_day(tmp_path, inputs, tide, marine, hours=None):
+def publish_day(tmp_path, inputs, tide, marine, hours=None, field=None):
     hours = hours or window()
-    index = habitat_hours.publish_into(tmp_path, inputs, tide, marine, hours, NOW)
+    index = habitat_hours.publish_into(tmp_path, inputs, tide, marine, hours, NOW, field)
     return index, Day(inputs, read(tmp_path, index["days"][0]["file"]))
 
 
@@ -168,6 +210,99 @@ def test_a_day_with_too_few_hours_or_a_wild_figure_has_no_temperature_to_use():
         found = habitat_hours.temperature_of(sea(day, wild), day)
         assert found["state"] == "out_of_range" and found["sst_c"] == wild
     assert habitat_hours.temperature_of(sea(day, low), day)["state"] == "ok"
+
+
+def test_an_hour_has_a_wind_only_when_every_cell_in_use_has_one_that_could_be_weather(inputs):
+    hours = window(1)
+
+    def at(field, t=hours[0]):
+        return habitat_hours.Wind(inputs, Tide(), field).at(t)
+
+    assert at(wind(hours, 14.0, 80, second=(6.5, 250))) == {0: (14.0, 80), 1: (6.5, 250)}
+    assert at(wind(hours, 14.0, 80), hours[0] - timedelta(hours=1)) is None
+    limit = config.HABITAT_HOURS["wind_max_kn"]
+    for speed, bearing in ((limit + 1, 80), (-1, 80), (14.0, 361), (14.0, -5), (None, 80)):
+        assert at(wind(hours, 14.0, 80, second=(speed, bearing))) is None
+    assert at(wind(hours, limit, 360)) is not None
+
+
+def test_a_days_wind_is_missing_or_light_or_marked_with_what_it_was_made_from(inputs):
+    day = window(1)
+
+    def of(field):
+        return habitat_hours.Wind(inputs, Tide(), field).of(day)
+
+    none = {"state": "missing", "hours": 0, "made_from": None}
+    assert none == habitat_hours.NO_WIND
+    assert of(wind(day, 400, 90)) == none
+    # Under half the day's hours is not a day's wind; half is.
+    assert of(wind(day[:11], 15, 90)) == none | {"hours": 11}
+    assert of(wind(day[:12], 15, 90))["state"] == "ok"
+    # A wind that never reaches the speed where it starts to count needs no working out.
+    starts = inputs.wind.spec["wind"]["points"][0][0]
+    assert of(wind(day, starts, 90)) == {"state": "light", "hours": 24, "made_from": None}
+    # One cell over that speed at one hour, and it does. The mark follows the wind.
+    one = wind(day, starts, 90)
+    one["points"][1][habitat_hours._WIND_KN][day[7]] = starts + 0.5
+    found = of(one)
+    assert found["state"] == "ok" and found["hours"] == 24 and found == of(one)
+    one["points"][1][habitat_hours._WIND_FROM][day[7]] = 100
+    assert of(one)["made_from"] != found["made_from"]
+
+
+def test_a_wind_cell_no_point_takes_neither_counts_nor_gets_in_the_way(tmp_path, inputs):
+    day = window(1)
+    far = [-35.2, 173.9]  # well inland of the made-up bay
+
+    def with_far(field, speed, bearing):
+        return {
+            "points": field["points"]
+            + [
+                {
+                    "cell": far,
+                    habitat_hours._WIND_KN: dict.fromkeys(day, speed),
+                    habitat_hours._WIND_FROM: dict.fromkeys(day, bearing),
+                }
+            ]
+        }
+
+    calm = wind(day, 5, 90)
+    winds = habitat_hours.Wind(inputs, Tide(), with_far(calm, 30, 90))
+    assert winds.used == [0, 1] and winds.cell == [0, 1]
+    # A gale over the far cell is not a wind over the bay, and its changes change nothing.
+    assert winds.of(day) == {"state": "light", "hours": 24, "made_from": None}
+    blowing = wind(day, 15, 90)
+    marks = {
+        habitat_hours.Wind(inputs, Tide(), with_far(blowing, speed, 90)).of(day)["made_from"]
+        for speed in (3, 30, None, 900)
+    }
+    assert len(marks) == 1 and None not in marks
+    # A far cell with nothing in it does not cost the bay its hours.
+    index, document = publish_day(
+        tmp_path, inputs, Tide(), sea(day, 19.0), day, with_far(blowing, None, None)
+    )
+    assert index["days"][0]["wind"]["state"] == "ok" and index["wind"]["cells"] == 2
+    assert document.wind_at(0, at(*SHALLOW)) == habitat.stored(0.5)
+
+
+def test_the_tide_models_points_are_placed_from_its_grid_and_its_wet_mask():
+    class Model:
+        meta = {"lats": [-35.8, -35.9], "lons": [174.4, 174.5, 174.6]}
+        mask = bytes([0b10110000])
+
+    assert habitat_hours.positions(Model) == [(-35.8, 174.4), (-35.8, 174.6), (-35.9, 174.4)]
+    assert habitat_hours.positions(Tide()) == [(-35.85, 174.50), (-35.85, 174.70)]
+
+
+def test_the_nearest_wind_cell_is_the_nearest_on_the_ground():
+    # Half a degree of latitude is further than 0.6 of a degree of longitude this far south.
+    cells = [[-36.5, 174.0], [-36.0, 174.6]]
+    assert habitat_hours.nearest_cell(cells, -36.0, 174.0) == 1
+    assert habitat_hours.nearest_cell(cells, -36.4, 174.1) == 0
+    assert [
+        habitat_hours.nearest_cell(list(WIND_CELLS), *place)
+        for place in ((-35.85, 174.5), (-35.85, 174.7))
+    ] == [0, 1]
 
 
 # --- A day's file ---------------------------------------------------------------------------
@@ -304,6 +439,184 @@ def test_in_winter_cold_water_changes_nothing(tmp_path, inputs):
     assert all(day.index_at(0, cell) == day.season[cell] for cell in day.tidal)
 
 
+# --- The wind against the tide --------------------------------------------------------------
+
+
+def test_a_wind_against_a_running_tide_lowers_a_tidal_cell_by_the_formula(tmp_path, inputs):
+    hours = window(1)
+    shares = {hours[3]: 0.0, hours[4]: 0.375}
+    # The made-up tide runs east, so an easterly is dead against it.
+    index, day = publish_day(
+        tmp_path, inputs, Tide(shares), sea(hours, 19.0), hours, wind(hours, 15, EASTERLY)
+    )
+    said = day.document["factors"]["wind_tide"]
+    assert said["by"] == "point" and said["state"] == "ok" and said["hours"] == 24
+    assert len(said["made_from"]) == 8
+    assert index["days"][0]["wind"] == {key: said[key] for key in ("state", "hours", "made_from")}
+    assert index["wind"]["max_kn"] == config.HABITAT_HOURS["wind_max_kn"]
+    assert index["wind"]["cells"] == 2
+    assert len(day.wind) == len(day.tide) == 24 * 2
+
+    cell = at(*SHALLOW)
+    factor = inputs.species.factor("wind_tide")
+    for hour, share in ((2, 1.0), (3, 0.0), (4, 0.375)):
+        expected = habitat.stored(habitat.wind_against(factor, 15, 0, share))
+        assert day.wind_at(hour, cell) == expected
+        assert day.index_at(hour, cell) == habitat_hours.index_code(
+            day.season[cell], 3.0, [(day.tide_at(hour, cell), 1.0), (expected, 1.0)]
+        )
+    # Running: the lowest value. Slack: no wind is against it, and the tide alone lowers
+    # the cell. Between: part of each.
+    assert day.wind_at(2, cell) == habitat.stored(0.5)
+    assert day.wind_at(3, cell) == FULL and day.index_at(3, cell) < day.season[cell]
+    assert day.wind_at(4, cell) == habitat.stored(0.75)
+    assert day.index_at(2, cell) == habitat.stored(
+        habitat.hourly_index(habitat.unstored(day.season[cell]), 3.0, [(0.5, 1.0)])
+    )
+    # A cell four hundred metres off has no tide point within reach: no wind against it.
+    away = at(SHALLOW[0] - 4, SHALLOW[1])
+    assert away not in day.tidal and day.index_at(2, away) == day.season[away]
+
+
+def test_a_wind_with_the_tide_or_across_it_or_a_light_one_changes_nothing(tmp_path, inputs):
+    hours = window(1)
+    winds = (
+        (15, WESTERLY, "ok"),
+        (15, NORTHERLY, "ok"),
+        (40, 180, "ok"),
+        (9.9, EASTERLY, "light"),
+        (0, EASTERLY, "light"),
+    )
+    for kn, bearing, state in winds:
+        index, day = publish_day(
+            tmp_path, inputs, Tide(), sea(hours, 19.0), hours, wind(hours, kn, bearing)
+        )
+        said = day.document["factors"]["wind_tide"]
+        assert said["state"] == index["days"][0]["wind"]["state"] == state
+        assert said["values"] is None and said["hours"] == 24
+        assert (said["made_from"] is None) == (state == "light")
+        assert day.document["factors"]["tide"]["values"]  # the tide is still there
+        for hour in range(24):
+            assert all(day.index_at(hour, cell) == day.season[cell] for cell in day.tidal)
+
+
+def test_a_wind_partly_against_the_tide_counts_in_part(tmp_path, inputs):
+    hours = window(1)
+    factor = inputs.species.factor("wind_tide")
+    cell = at(*SHALLOW)
+    # 11 knots is half way up the wind's curve; a wind from 15 degrees is 75 off dead
+    # against water going east, half way down the angle's.
+    for kn, bearing, value in (
+        (11, EASTERLY, 0.75),
+        (15, 15, 0.75),
+        (15, 150, 0.5),
+        (11, 165, 0.875),
+    ):
+        _, day = publish_day(
+            tmp_path, inputs, Tide(), sea(hours, 19.0), hours, wind(hours, kn, bearing)
+        )
+        off = habitat.off_against(bearing, 90)
+        assert habitat.wind_against(factor, kn, off, 1.0) == pytest.approx(value)
+        assert day.wind_at(0, cell) == habitat.stored(value)
+        assert day.index_at(0, cell) < day.season[cell]
+
+
+def test_the_hour_that_holds_the_turn_of_the_tide_has_no_wind_against_it(tmp_path, inputs):
+    hours = window(1)
+    _, day = publish_day(
+        tmp_path, inputs, Turning(hours[6]), sea(hours, 19.0), hours, wind(hours, 15, EASTERLY)
+    )
+    cell = at(*SHALLOW)
+    # Before the turn the water goes east, into the easterly. In the hour of the turn it
+    # goes one way and then the other and gets nowhere. After it, the wind is behind it.
+    assert day.wind_at(5, cell) == habitat.stored(0.5)
+    assert day.wind_at(6, cell) == FULL
+    assert day.wind_at(7, cell) == FULL
+    # The same tide under a westerly: against it only after the turn.
+    _, day = publish_day(
+        tmp_path, inputs, Turning(hours[6]), sea(hours, 19.0), hours, wind(hours, 15, WESTERLY)
+    )
+    assert [day.wind_at(hour, cell) for hour in (5, 6, 7)] == [FULL, FULL, habitat.stored(0.5)]
+
+
+def test_each_point_of_the_tide_takes_the_wind_of_the_cell_nearest_it(tmp_path, inputs):
+    hours = window(1)
+    # An easterly over the shallow point and a westerly over the deep one.
+    field = wind(hours, 15, EASTERLY, second=(15, WESTERLY))
+    _, day = publish_day(tmp_path, inputs, Tide(), sea(hours, 19.0), hours, field)
+    shallow, deep = at(*SHALLOW), at(*DEEP)
+    assert day.wind_at(0, shallow) == habitat.stored(0.5)
+    assert day.wind_at(0, deep) == FULL
+    assert day.index_at(0, shallow) < day.season[shallow]
+    assert day.index_at(0, deep) == day.season[deep]
+    # A light wind over one cell does not stop the other's counting.
+    field = wind(hours, 3, EASTERLY, second=(15, EASTERLY))
+    _, day = publish_day(tmp_path, inputs, Tide(), sea(hours, 19.0), hours, field)
+    assert day.wind_at(0, shallow) == FULL and day.wind_at(0, deep) == habitat.stored(0.5)
+
+
+def test_with_no_wind_its_factor_is_left_at_one_and_the_file_says_so(tmp_path, inputs):
+    hours = window(1)
+    one_short = wind(hours, 15, EASTERLY)
+    one_short["points"][1][habitat_hours._WIND_FROM] = {}
+    fields = (
+        (None, 0),
+        (wind(hours[:11], 15, EASTERLY), 11),  # under half the day
+        (wind(hours, 400, EASTERLY), 0),  # not weather
+        (one_short, 0),  # a cell with no direction
+    )
+    for field, held in fields:
+        index, day = publish_day(
+            tmp_path, inputs, Tide({hours[3]: 0.0}), sea(hours, 19.0), hours, field
+        )
+        nothing = {"state": "missing", "hours": held, "made_from": None}
+        assert index["days"][0]["wind"] == nothing
+        assert day.document["factors"]["wind_tide"] == {"by": "point", "values": None} | nothing
+        # The tide still counts, and nothing else is lowered.
+        cell = at(*SHALLOW)
+        assert day.index_at(3, cell) < day.season[cell]
+        assert day.index_at(4, cell) == day.season[cell]
+
+
+def test_an_hour_with_no_wind_is_left_at_one_in_a_day_that_has_one(tmp_path, inputs):
+    hours = window(1)
+    index, day = publish_day(
+        tmp_path, inputs, Tide(), sea(hours, 19.0), hours, wind(hours[:12], 15, EASTERLY)
+    )
+    assert index["days"][0]["wind"]["state"] == "ok"
+    assert index["days"][0]["wind"]["hours"] == 12
+    cell = at(*SHALLOW)
+    assert day.wind_at(11, cell) == habitat.stored(0.5) and day.wind_at(12, cell) == FULL
+
+
+def test_wind_slack_and_cold_together_lower_a_cell_by_all_three(tmp_path, inputs):
+    hours = window(1)
+    _, day = publish_day(
+        tmp_path,
+        inputs,
+        Tide({hours[3]: 0.375}),
+        sea(hours, 15.0),
+        hours,
+        wind(hours, 15, EASTERLY),
+    )
+    cell = at(*SHALLOW)
+    parts = [(day.tide_at(3, cell), 1.0), (day.wind_at(3, cell), 1.0), (day.cold_at(cell), 1.0)]
+    assert all(code < FULL for code, _ in parts)
+    assert day.index_at(3, cell) == habitat_hours.index_code(day.season[cell], 3.0, parts)
+    # A cell the tide does not reach is lowered by the cold alone, wind or no wind.
+    away = at(1, 4)
+    assert day.index_at(3, away) == habitat_hours.index_code(
+        day.season[away], 3.0, [(day.cold_at(away), 1.0)]
+    )
+
+
+def test_wind_factors_that_do_not_match_the_days_hours_are_refused(inputs):
+    tide = bytes([FULL]) * 2
+    assert habitat_hours.build_day(inputs, "spring", 1, tide, None, bytes([FULL]) * 2)
+    with pytest.raises(ValueError, match="wind"):
+        habitat_hours.build_day(inputs, "spring", 1, tide, None, bytes([FULL]) * 3)
+
+
 # --- Publishing -----------------------------------------------------------------------------
 
 
@@ -333,6 +646,44 @@ def test_a_day_is_made_once_and_made_again_only_when_its_temperature_moves(tmp_p
     assert [d["factors"]["tide"] for d in after] == [
         json.loads(text)["factors"]["tide"] for text in before
     ]
+
+
+def test_a_day_is_made_again_when_its_wind_changes_and_the_tide_only_when_it_blows(
+    tmp_path, inputs
+):
+    hours = window(1)
+    tide = Tide()
+    marine = sea(hours, 19.0)
+    once = 24 * len(config.TIDE_RUN["near_minutes"])
+
+    def run(field):
+        index = habitat_hours.publish_into(tmp_path, inputs, tide, marine, hours, NOW, field)
+        path = tmp_path / index["days"][0]["file"]
+        return path.stat().st_mtime_ns, json.loads(path.read_text())["factors"]
+
+    written, first = run(wind(hours, 5, EASTERLY))
+    assert tide.asked == once and first["wind_tide"]["state"] == "light"
+    # Another light wind: nothing is worked out and the day is not rewritten.
+    assert run(wind(hours, 8, 200))[0] == written and tide.asked == once
+    # It blows. Which way the tide is going is not kept, so the day is worked out afresh.
+    _, blowing = run(wind(hours, 15, EASTERLY))
+    assert tide.asked == 2 * once
+    assert blowing["wind_tide"]["state"] == "ok" and blowing["wind_tide"]["values"]
+    assert blowing["tide"] == first["tide"]
+    # The same wind an hour later: nothing.
+    written = run(wind(hours, 15, EASTERLY))[0]
+    assert run(wind(hours, 15, EASTERLY))[0] == written and tide.asked == 2 * once
+    # The forecast wind moves: again.
+    _, moved = run(wind(hours, 15, 20))
+    assert tide.asked == 3 * once
+    assert moved["wind_tide"]["made_from"] != blowing["wind_tide"]["made_from"]
+    assert moved["wind_tide"]["values"] != blowing["wind_tide"]["values"]
+    # It drops, and then the forecast is lost: made again from the tide already in the file.
+    _, dropped = run(wind(hours, 5, EASTERLY))
+    assert dropped["wind_tide"] == first["wind_tide"] and dropped["tide"] == first["tide"]
+    _, lost = run(None)
+    assert lost["wind_tide"]["state"] == "missing" and lost["wind_tide"]["values"] is None
+    assert tide.asked == 3 * once
 
 
 def test_a_day_file_that_cannot_be_read_is_made_again(tmp_path, inputs):
@@ -404,3 +755,54 @@ def test_the_committed_inputs_make_an_hour_of_the_real_bay():
     assert all(code <= season[r] for code, r in zip(index, tidal, strict=True))
     assert any(code < season[r] for code, r in zip(index, tidal, strict=True))
     assert body["day"] is None
+
+
+def test_the_committed_inputs_take_a_wind_against_the_real_tide():
+    inputs = habitat_hours.Inputs.load()
+    constants = currents.Constants()
+    assert len(habitat_hours.positions(constants)) == len(constants.usual_peak)
+    lattice = config.WIND_LATTICE
+    cells = [
+        [lattice["north"] - row * lattice["dlat"], lattice["west"] + col * lattice["dlon"]]
+        for row in range(lattice["nrows"])
+        for col in range(lattice["ncols"])
+    ]
+    hour = [datetime(2026, 12, 5, 0, 0, tzinfo=UTC)]
+    field = {
+        "points": [
+            {
+                "cell": cell,
+                habitat_hours._WIND_KN: {hour[0]: 20.0},
+                habitat_hours._WIND_FROM: {hour[0]: 45.0},
+            }
+            for cell in cells
+        ]
+    }
+    winds = habitat_hours.Wind(inputs, constants, field)
+    points = inputs.columns["points"]
+    assert len(winds.cell) == len(points)
+    # Every point the forecast uses lies inside the wind's lattice: its cell is beside it.
+    where = habitat_hours.positions(constants)
+    for point, cell in zip(points, winds.cell, strict=True):
+        assert abs(where[point][0] - cells[cell][0]) <= lattice["dlat"] / 2 + 1e-9
+        assert abs(where[point][1] - cells[cell][1]) <= lattice["dlon"] / 2 + 1e-9
+    assert len(set(winds.cell)) > 4  # and the bay is several cells across
+
+    tide, flows = habitat_hours.Tide(inputs, constants).day(hour)
+    blown = winds.factors(hour, flows)
+    assert len(blown) == len(points)
+    assert min(blown) == habitat.stored(inputs.wind.spec["lowest"]) and max(blown) == FULL
+    # A point is lowered only where its net flow is within the angle and running.
+    east, north = flows[0]
+    for p in range(0, len(points), 97):
+        going = habitat_hours.degrees(habitat_hours.atan2(east[p], north[p])) % 360
+        share = habitat_hours.hypot(east[p], north[p]) / winds.peak[p]
+        value = habitat.wind_against(inputs.wind, 20.0, habitat.off_against(45.0, going), share)
+        assert blown[p] == habitat.stored(value)
+    plain = base64.b64decode(habitat_hours.build_day(inputs, "summer", 1, tide, 0.0)["index"])
+    windy = base64.b64decode(
+        habitat_hours.build_day(inputs, "summer", 1, tide, 0.0, blown)["index"]
+    )
+    # The wind against the tide only lowers, and at this hour it lowers somewhere.
+    assert all(a <= b for a, b in zip(windy, plain, strict=True))
+    assert any(a < b for a, b in zip(windy, plain, strict=True))
