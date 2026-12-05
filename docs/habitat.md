@@ -97,7 +97,7 @@ Multiplied, because the rule needs all three at once. With all three in full the
 
 - Wortmann (2020), Queensland: daily catch rates of snapper from commercial line fishing, 1988 to 2018, were standardised for wind speed and direction, and those "did not influence catch rates" (p. 7). The wind was a day's average from coastal weather stations, and there is no tide in the model. The site answered the fetch with a bot check, which was not worked around; the owner fetched the file.
 
-So the only published test of wind against snapper catch that was read found no effect of wind by itself. It is another stock on another coast, commercial boats on offshore reefs, and a day's mean wind, and it does not ask the question this factor is about: wind against a running tide, hour by hour, in a harbour entrance. It is in the species file as evidence, and it is a reason to hold the factor loosely until catches can test it.
+So the only published test of wind against snapper catch that was read found no effect of wind by itself. It is another stock on another coast, commercial boats on offshore reefs, and a day's mean wind, and it does not ask the question this factor is about: wind against a running tide, hour by hour, in a harbour entrance. It is in the species file as evidence, and it is a reason to hold the factor loosely until catches can test it. The owner was shown this on 5 December 2026 and decided to keep the factor as built.
 
 **What it did on the first forecast it was run on** (fetched 5 December 2026; every one of the eight days had enough wind at some hour to count). Set against the same days with the tide alone:
 
