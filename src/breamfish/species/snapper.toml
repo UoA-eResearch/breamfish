@@ -10,8 +10,9 @@
 # values held beyond them. "basis" says what is published; "judgement" says what was
 # decided here because nothing is published. Read both before changing a number.
 #
-# The sources were read on 26 November 2026. "read" on a reference says how much of it:
-# the full text, the abstract only, or a description of it in another source.
+# The sources were read on 26 November 2026, and for the two hourly factors on 3 and 5
+# December 2026. "read" on a reference says how much of it: the full text, the abstract
+# only, or a description of it in another source.
 
 key = "snapper"
 name = "Snapper"
@@ -24,10 +25,11 @@ applies_to = "Larger snapper, of about 27 cm and over"
 # below gives the length and never calls a fish legal.
 
 summary = """
-A habitat index, not a catch forecast. It ranks each 100 m square of the bay by how \
-well its depth, its bottom and its distance from reef suit snapper in each season, \
-going by published studies of north-east New Zealand. It says nothing about how many \
-snapper are in the bay, or whether they will bite."""
+A habitat index. It ranks each 100 m square of the bay by how well its depth, its \
+bottom and its distance from reef suit snapper in each season, going by published \
+studies of north-east New Zealand. It knows nothing of the day and says nothing about \
+how many snapper are in the bay. The catch forecast, which is on trial, starts from \
+it and adds the hour."""
 
 # How the factors are combined: a weighted geometric mean, so a cell is only as good as
 # its factors together and one poor factor cannot be averaged away. A factor with no
@@ -49,6 +51,25 @@ summer = [12, 1, 2]
 autumn = [3, 4, 5]
 winter = [6, 7, 8]
 spring = [9, 10, 11]
+
+# The catch forecast: the season's index with the hour's tide and water temperature laid
+# over it. Its two factors are at the end of this file, marked hourly.
+#
+# The name is the site owner's decision of 5 December 2026: the fish layer is to be
+# worded as a catch forecast or catch probability and not left as a comfort estimate
+# alone. It is called a forecast here and shown as five classes. A probability is a
+# figure for the chance of a catch, and nothing in this file can give one until there
+# are records of catches to fit it to.
+[hourly]
+label = "Catch forecast"
+summary = """
+On trial. A forecast of where in the bay, and at which hours, snapper are more likely \
+to be caught: the season's habitat index with two things about the hour laid over it, \
+how much the tide is moving and whether the water is cold. Both are rules of thumb \
+from fishing here: no study that could be read measures either, and no record of \
+catches has tested the forecast yet. It ranks the bay in five classes for each hour. \
+It does not give the chance of a catch as a figure: that needs catch records to fit \
+it to, and there are none yet."""
 
 # --- Depth, by season -------------------------------------------------------------------
 
@@ -287,7 +308,226 @@ says = "In an estuary, tagged snapper moved hundreds of metres a day within smal
 ref = "egli2004"
 says = "Of snapper tracked at Leigh in 2001 and 2002, some stayed all year, some left for good and some came back after up to 83 days away. Abstract only."
 
+# --- By the hour: the tide and the water temperature ------------------------------------
+#
+# The three factors above make the season's index. The two below are worked out for each
+# hour of the forecast and laid over it, as the catch forecast. Both are
+# on trial, and both rest on the site owner's judgement from fishing here, because
+# nothing that could be read measures either (the tide was read for on 3 December 2026,
+# the temperature on 5 December 2026).
+#
+# An hourly factor can only take a square down from its season's index: at 1 it changes
+# nothing. Its logarithm, times its weight, is added to the season's sum, and the sum is
+# still divided by the weight of the season's factors alone. So an hourly factor counts
+# for as much as a season's factor of the same weight, and a square no hourly factor
+# reaches keeps the season's index exactly. docs/habitat.md gives the reasons.
+
+[[factor]]
+key = "tide"
+label = "Tidal movement"
+hourly = true
+input = "tide_share"
+unit = "share of the usual peak"
+weight = 1.0
+confidence = "Low: the site owner's rule from fishing here. No study of catch or feeding by the tide was found"
+points = [[0, 0.3], [0.25, 0.5], [0.5, 1.0]]
+basis = """
+Nothing that could be read relates the catch or the feeding of larger snapper to the \
+state of the tide or the speed of the current. Tagged snapper in one estuary moved \
+mainly by day and night, with a weaker tidal rhythm in some fish. At boat ramps in \
+this region the state of the tide had little to do with how many boats came back in \
+an hour, which is about effort, not catch. The models of snapper landed per hour at \
+ramps are offered the state of the tide, and no effect of it is given where that was \
+read. Three studies of small juvenile snapper in harbours, one of them inside \
+Whangārei Harbour, watched them by the tide: they show which way juveniles feed \
+around high water and how they shelter from the flow, not how much larger snapper \
+feed or are caught."""
+judgement = """
+The site owner's rule of 3 December 2026, from fishing here: tidal movement goes into \
+the index, and slack is where the modelled current is under a quarter of its usual \
+peak at that place. The 0.25 is that rule. Chosen here, and on trial: full \
+suitability from half the usual peak, which is the share the forecast calls running; \
+0.5 at the quarter; 0.3 at dead slack. The 0.5 and the 0.3 are guesses at how much \
+less slack water should count, and nothing was fitted. The current is the hour's \
+average at the nearest point of the site's own tide model."""
+limits = """
+It is the tide's share of the current alone, from a model that is itself on trial: no \
+wind, no river, no waves. It says the water is moving, not which way, and not whether \
+fish feed on the flood or the ebb. A square more than 300 m from any point of the tide \
+model has no tide factor. Where boats were seen will be a poor test of it: boats at \
+the ramps do not follow the tide much."""
+
+# How much the tide counts at a square, by the usual peak of the tide there: not at all
+# where the tide is weak, in full where it is strong. The factor's weight is multiplied
+# by this, so the open bay keeps the season's index.
+[factor.counts]
+input = "usual_peak"
+unit = "m/s"
+points = [[0.1, 0.0], [0.2, 1.0]]
+basis = """
+Nothing is published on it. The usual peak is the tide model's own figure for each \
+place: the median, over a year, of the fastest current in each tide. Under about \
+0.1 m/s the forecast does not rate the run of the tide either, because there the \
+wind often moves the water more than the tide does."""
+judgement = """
+The two speeds are from the plan the site owner approved on 3 December 2026, not from \
+a measurement: no weight at 0.1 m/s, full weight from 0.2 m/s. Chosen here: a \
+straight line between them, and that a square takes the tide of the model's nearest \
+point only when that point is within 300 m, a little more than the spacing of the \
+points at the harbour entrance."""
+# A square further than this from every point of the tide model has no tide factor.
+within_m = 300
+
+[[factor.evidence]]
+ref = "hartill2003"
+says = "28 snapper were tagged in an estuary and 20 were detected for up to 70 days: their movements were predominantly diurnal, with subordinate tidal behaviour also evident in some fish. Abstract only: it does not say which way the fish went on which tide, and nothing about feeding or catch."
+
+[[factor.evidence]]
+ref = "bian2015"
+says = "Tidal state appears to have little influence on traffic rates at surveyed boat ramps (p. 13), and it was left out of the simulation of fishing effort because its classes were not significantly different from each other (p. 23). The ramps include Parua Bay. This is boats coming back per hour, not catch."
+
+[[factor.evidence]]
+ref = "plenary2022"
+says = "Models of the number of snapper landed hourly at each surveyed ramp were offered wind speed and tidal state as explanatory variables (section 1.2.3, p. 1529). No effect of the tide is given there."
+
+[[factor.evidence]]
+ref = "maggs2026"
+says = "1,746 private boat outings from January 2024 to January 2025 recorded each snapper's length, the depth it was caught in and where it was hooked, but not the tide: the words tide and tidal do not appear in the report."
+
+[[factor.evidence]]
+ref = "usmar2010"
+says = "Mahurangi Harbour, 2005 to 2007. Nothing on catch or feeding by the tide or the current: the tide appears as method (trawls from mid to high tide, night video before high tide). Juvenile snapper may move off the deep sand of the main channel, where the current reaches 0.7 m/s, to shallower water with less current (thesis p. 29). Of the paper cited above it says two of the larger tagged fish went in and out of the harbour regularly, which is its account of that paper, not the paper."
+
+[[factor.evidence]]
+ref = "campbell2025"
+says = "First-year snapper under about 70 mm at a reef in Whangateau Harbour, filmed around high tide on 11 occasions from March to May 2019: plankton feeding was more common before high tide and feeding on the bottom after it, and how they fed followed how clear the water was. Which way small juveniles feed, not how much larger snapper feed or are caught."
+
+[[factor.evidence]]
+ref = "parsons2018"
+says = "Newly settled snapper at artificial seagrass on MacDonald Bank, inside Whangārei Harbour: a larger share of the fish were up in the water column on flood tides than on ebb tides, their number did not differ, and the link with the water's speed was weak. Small juveniles and shelter from the flow, not feeding or catch."
+
+[[factor]]
+key = "temperature"
+label = "Water temperature"
+hourly = true
+input = "sst_c"
+unit = "°C"
+weight = 1.0
+of = "depth"
+towards = "winter"
+confidence = "Low: the site owner's rule from fishing here. No temperature at which snapper leave or enter shallow water was found"
+note = """
+The temperature is one figure for the whole map for each day: the mean of the \
+forecast's sea surface temperature over that day at the three places the forecast is \
+asked for. All three are in the open bay. It is a forecast model's figure for the sea \
+surface (Open-Meteo marine), not a measurement, not the shallows, not the harbour and \
+not the bottom."""
+limits = """
+Shallow water warms and cools faster than the open bay, and the bottom lags the \
+surface; one surface figure for the bay shows neither. In the Mahurangi Harbour the \
+surface ran 1 to 2 °C warmer than the open coast at Leigh in two summers; how the two \
+compare in the cold months was not read. At the shore at Leigh a usual August is \
+14.1 °C, a degree colder than the 15.2 °C taken here as fully cold, and the water does \
+not reach 17.3 °C until late November: fed a shore thermometer, the factor would hold \
+the shallows back for nearly all of spring every year. The factor can only hold the \
+shallows back while the water is cold: it is always 1 in winter, when the season's \
+depth curve is already the winter one, and a warm spell raises nothing. In the one \
+year looked at (this forecast figure from 1 December 2025 to 4 December 2026, asked \
+for by hand) the day's figure was under 17.3 °C on 64 days of spring, 1 September to \
+4 November, on 76 days of winter, when the factor does nothing, and on no day of \
+summer or autumn. So as it stands the factor acts in spring only, and there it lowers \
+water of 5 to 20 m most, where the spring depth curve stands furthest above the \
+winter one. Private-boat catches in 2024 showed little change in the depth snapper \
+were caught at through the year, which is against the rule as far as it goes. Nothing \
+here has been tested against catches."""
+
+# How cold the day's water counts as, from 1 (as cold as winter) to 0 (not cold). Cold
+# water moves a square's depth score from its season's curve towards the winter curve.
+[factor.cold]
+unit = "°C"
+points = [[15.2, 1.0], [17.3, 0.0]]
+basis = """
+Nothing that could be read gives a temperature at which larger snapper leave shallow \
+water or come back to it. In trawls of 1964 to 1966, first-year snapper appeared off \
+shore in autumn "as in-shore water temperatures fall", which the author calls \
+circumstantial; fish in their third to fifth years were more abundant in shore in \
+summer and off shore in winter; adults at the off-shore stations showed no clear \
+seasonal change. The fishery's summary says only that the winter grounds are thought \
+to be deeper. Spawning began where the sea was warmest, peaked in two seasons at a \
+mean sea temperature of 17.3 °C, and ran two to three weeks later in the cooler of \
+them. In one northern estuary, the Mahurangi Harbour, video counts from 2005 to 2007 \
+found the oldest snapper more abundant over the warmer months and fewer in winter and \
+spring, though four fifths of the tagged fish caught again were caught inside the \
+harbour. That leans the rule's way, by season: temperature there moved so closely \
+with the season that the study could not tell the two apart."""
+judgement = """
+The site owner's rule of 5 December 2026, from fishing here: "Snapper don't come into \
+shallow water when the water is colder." Chosen here, and on trial, are the form and \
+both temperatures. The form: at 15.2 °C and under, a square scores what the winter \
+depth curve gives its depth; at 17.3 °C and over, what its own season's curve gives; \
+between them a straight mix; and never more than its own season's curve. So no new \
+depth is invented, and deep water is never lowered. 17.3 °C is the mean sea \
+temperature at the peak of spawning in the egg surveys: borrowed as the temperature \
+by which spring has arrived for snapper, not one at which they were seen to move. \
+15.2 °C is the mean of this same forecast figure in August 2026, its coldest month in \
+the one year looked at: borrowed as water as cold as the winter the winter curve was \
+drawn for."""
+
+[[factor.evidence]]
+ref = "paul1976"
+says = "Trawl stations, 1964 to 1966. The autumn appearance of first-year snapper off shore \"represents a short seaward movement as in-shore water temperatures fall\", given as supporting though circumstantial evidence; second-year fish were scarce in the Firth of Thames in winter, which \"may have indicated a movement out of this shallow area when water temperatures were low\" (p. 42). Fish in their third to fifth years were more abundant in shore in summer and off shore in winter; adults at the off-shore stations showed no clear seasonal change (p. 45). No temperature is given for any movement."
+
+[[factor.evidence]]
+ref = "plenary2024"
+says = "After spawning the fish disperse, often inshore to feeding grounds; the winter grounds are thought to be in deeper waters (section 2). Temperature is discussed only for the strength of year classes and for growth, and the optimal temperature range for snapper in New Zealand is given as unknown."
+
+[[factor.evidence]]
+ref = "crossland1980"
+says = "Egg surveys from October to January, 1974-75 and 1975-76: spawning first began in the parts of the Hauraki Gulf where sea temperatures were highest, and its peak in both years came when the overall mean sea temperature was 17.3 °C (p. 23). Spawning was two to three weeks later in 1975-76, probably because of lower sea temperatures (p. 36)."
+
+[[factor.evidence]]
+ref = "usmar2010"
+says = "Mahurangi Harbour, sampled each season from December 2005 to September 2007. By dropped underwater video the oldest class of snapper (older than three years; no length is given where read) was more abundant over the warmer months, most in March 2007, and less so over winter, and both springs were much lower than both autumns (thesis pp. 72 and 153). Of 35 tagged snapper caught again, 80% were caught inside the harbour, some more than two years on, so not all leave (pp. 70 and 77). The harbour's surface reached 22 °C in summer and fell to about 14 °C in winter, and in two summers ran 1 to 2 °C warmer than the open coast at Leigh (p. 22). Temperature was so closely tied to season that it was dropped from the analysis of juvenile numbers (p. 23): nothing here tells cold water from the time of year, and no temperature is given at which fish leave. An estuary, not an open bay."
+
+[[factor.evidence]]
+ref = "shears2023"
+says = "About the water, not about snapper. Sea temperature at 9 am in under 2 m on the open coast at Leigh, every day from 1967 to January 2024, worked through here: monthly means run from 14.1 °C in August to 20.7 °C in February. The week's mean first fell under 17.3 °C on 28 May in the middle year (9 April to 16 June across the years) and first came back to it on 26 November (31 October to 23 December). August's mean was at or under 15.2 °C in 56 of 57 years. By this thermometer the water is under 17.3 °C on nine spring days in ten, on a third of the days of May and a fifth of those of December; by the forecast's figure for 2026 it was under it on seven spring days in ten and on no day of autumn or summer. In the two seasons of the egg surveys the week's mean reached 17.3 °C on 20 November 1974 and 19 November 1975."
+
+[[factor.evidence]]
+ref = "maggs2026"
+says = "Private boats in East Northland, the Hauraki Gulf and the Bay of Plenty, January 2024 to January 2025: of 16,165 snapper with a depth recorded, 87% were caught in 1 to 40 m, and the depth of capture \"did not vary much during the year\" (p. 21). On charter boats, fishing was deeper in the Hauraki Gulf in the summer months (p. 35). This is where people fished and caught, at every size, not a survey of where snapper were. The word temperature does not appear in the report."
+
 # --- References -------------------------------------------------------------------------
+
+[reference.shears2023]
+citation = "Shears, N.; Evans, J.; Atkins, J. (2023). Long-term sea surface temperature measurements from the Leigh Marine Laboratory, northern New Zealand. The University of Auckland. Dataset, version 2. CC BY 4.0."
+url = "https://doi.org/10.17608/k6.auckland.24773262.v2"
+read = "the infilled daily file, 1 January 1967 to 29 January 2024, and the dataset's description; the figures were worked out from the file on 5 December 2026"
+
+[reference.campbell2025]
+citation = "Campbell, J.L.; Taylor, R.B. (2025). Rapid prey switching of juvenile snapper (Chrysophrys auratus) in response to fluctuating visibility. New Zealand Journal of Marine and Freshwater Research 59(5): 1041-1051."
+url = "https://doi.org/10.1080/00288330.2024.2402088"
+read = "full text (5 December 2026)"
+
+[reference.parsons2018]
+citation = "Parsons, D.M.; MacDonald, I.; Buckthought, D.; Middleton, C. (2018). Do nursery habitats provide shelter from flow for juvenile fish? PLoS ONE 13(1): e0186889."
+url = "https://doi.org/10.1371/journal.pone.0186889"
+read = "full text (5 December 2026)"
+
+[reference.bian2015]
+citation = "Bian, R.; Hartill, B. (2015). Modelling of recreational fishing effort in QMA 1 from 1970 to 2009. New Zealand Fisheries Assessment Report 2015/26."
+url = "https://webstatic.niwa.co.nz/library/FAR2015-26.pdf"
+read = "the text searched for tide, and the passages cited (3 December 2026)"
+
+[reference.plenary2022]
+citation = "Fisheries New Zealand (2022). Fisheries Assessment Plenary, May 2022: stock assessments and stock status. Snapper (SNA 1)."
+url = "https://fs.fish.govt.nz/Doc/25250/85B%20SNA1%202022.pdf.ashx"
+read = "the text searched for tide and for temperature, and section 1.2.3 (3 and 5 December 2026)"
+
+[reference.maggs2026]
+citation = "Maggs, J.Q.; Holdsworth, J.C.; Curtis, S.; Evans, O.E.; Bodie, C.E.H.; Madden, B.K. (2026). Characterisation of recreational fishing activity for snapper and estimating release mortality for SNA 1. New Zealand Fisheries Assessment Report 2026/20."
+url = "https://fs.fish.govt.nz/Doc/26245/FAR-2026-20-Characterisation-of-recreational-fishing-activity-for-snapper-and-estimating-release-mortality-SNA1.pdf.ashx"
+read = "the text searched for tide, temperature, season and month; pp. 21 to 23 and 35 (3 and 5 December 2026)"
 
 [reference.plenary2024]
 citation = "Fisheries New Zealand (2024). Fisheries Assessment Plenary, May 2024: stock assessments and stock status. Snapper (SNA), introduction."
@@ -362,7 +602,7 @@ read = "full text"
 [reference.usmar2010]
 citation = "Usmar, N.R. (2010). Ontogeny and ecology of snapper (Pagrus auratus) in an estuary, the Mahurangi Harbour. PhD thesis, University of Auckland."
 url = "https://researchspace.auckland.ac.nz/handle/2292/5642"
-read = "the results pages cited"
+read = "the results pages cited; and on 5 December 2026 the whole text searched for tide, current and temperature and the passages found read (thesis pp. 22 to 23, 28 to 30, 70 to 72, 77 to 78 and 153 to 154)"
 
 [reference.francis1995]
 citation = "Francis, M.P. (1995). Spatial and seasonal variation in the abundance of juvenile snapper (Pagrus auratus) in the north-western Hauraki Gulf. New Zealand Journal of Marine and Freshwater Research 29: 565-579."

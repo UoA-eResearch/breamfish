@@ -274,6 +274,19 @@ TIDE_RANGE = {"springs_m": 2.0, "neaps_m": 1.5}
 # Islands do not count as shore: landing on the Hen and Chickens is not allowed.
 REACH_M = {"boat": None, "kayak": 3000, "shore": 150}
 
+# The habitat index by the hour (habitat_hours.py), on trial. The curves themselves are
+# in the species file; these are the limits on what the day's water temperature is taken
+# from. Both chosen here.
+HABITAT_HOURS = {
+    # A day's sea surface temperature is used only inside this range, in °C. Over the
+    # one year looked at (December 2025 to December 2026) the forecast's figure for the
+    # bay ran from 14.6 to 22.7; anything outside 8 to 28 is taken as a fault in the
+    # source, not as weather, and the temperature factor is then left at 1.
+    "sst_range_c": (8.0, 28.0),
+    # A day needs a figure for at least this share of its hours, or it has none.
+    "sst_min_share": 0.5,
+}
+
 # When the index is checked against a place snapper were recorded, the place is taken
 # as everything within this distance east-west and north-south of the stated position.
 # The largest group of records (the 1993 tagging stations) is given to the nearest

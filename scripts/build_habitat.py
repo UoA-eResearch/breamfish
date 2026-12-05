@@ -7,17 +7,22 @@ species file:
     uv run python scripts/build_habitat.py
 
 It reads the seabed grids (web/public/seabed/), the species file
-(src/breamfish/species/snapper.toml), the no-take reserve (web/public/layers/) and the
-table of places snapper were recorded (src/breamfish/species/snapper_records.csv), and
-writes
+(src/breamfish/species/snapper.toml), the no-take reserve (web/public/layers/), the
+table of places snapper were recorded (src/breamfish/species/snapper_records.csv) and
+the constants of the tide model (src/breamfish/tide_currents.*), and writes
 
     web/public/habitat/manifest.json     everything the site prints about the index
     web/public/habitat/*.bin.gz          the index and each factor, per season, and reach
     web/public/habitat/shore.geojson     the index along the mainland shore
+    src/breamfish/species/snapper_hourly.json, .bin.gz
+                                         what the server needs to lay the hour's tide
+                                         and water temperature over the season's index
     docs/habitat-report.md               the numbers of this build
 
-Review the diff and commit those. The formula is in src/breamfish/habitat.py and the
-method is described in docs/habitat.md. Standard library only, and no network.
+Review the diff and commit those. Run it again after the tide model's constants change
+(scripts/build_currents.py): each cell is tied to a point of that model. The formula is
+in src/breamfish/habitat.py and the method is described in docs/habitat.md. Standard
+library only, and no network.
 """
 
 from __future__ import annotations
@@ -25,6 +30,8 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime as dt
+import gzip
+import hashlib
 import json
 import random
 import sys
@@ -34,14 +41,16 @@ from dataclasses import dataclass
 from math import inf
 from pathlib import Path
 
-from breamfish import config, grids, habitat, nztm
+from breamfish import config, currents, grids, habitat, nztm
 
 ROOT = Path(__file__).resolve().parent.parent
 
 # Suitabilities and the index run from 0 to 1 and are stored in 200 steps: stored 1 is
 # 0, stored 201 is 1, and stored 0 is "not rated" as in every other layer.
-STEPS = 200
+STEPS = habitat.STEPS
 SCORE = {"dtype": "uint8", "scale": 1 / STEPS, "offset": -1 / STEPS}
+stored = habitat.stored
+unstored = habitat.unstored
 
 REACH_BIT = {"boat": 1, "kayak": 2, "shore": 4}
 
@@ -59,9 +68,10 @@ LIMITS = [
     "part of the survey.",
     "It is for larger snapper, of about 27 cm and over. Small snapper use the harbour "
     "and its seagrass, and are not what this shows.",
-    "It knows nothing of the day: tide, wind, water temperature, bait in the water and "
-    "the time of day are not in it. The conditions panel covers what the weather is "
-    "doing; nothing here covers what the fish are doing.",
+    "The season's map knows nothing of the day. The catch forecast, which is on trial, adds "
+    "how much the tide is moving and whether the water is cold, each by a rule of thumb "
+    "from fishing here. Wind, bait in the water and the time of day are in neither, and "
+    "neither says what the fish are doing.",
     "The squares are 100 m across, and bottom type away from charted rock comes from "
     "a habitat map drawn at a coarse scale in 2010. A reef the chart and that map do "
     "not show is not here either.",
@@ -71,8 +81,23 @@ LIMITS = [
 ]
 
 
-def stored(value: float | None) -> int:
-    return 0 if value is None else 1 + round(max(0.0, min(1.0, value)) * STEPS)
+# What the hourly index cannot say, beside what each of its factors owns up to.
+HOURLY_LIMITS = [
+    "It ranks squares and hours; it does not give the chance of a catch. Nothing here "
+    "says how much likelier a catch is in one class than in the next, because no "
+    "record of catches has been used to fit or to test it. It does not know how many "
+    "snapper are in the bay.",
+    "Both of its factors are rules of thumb from fishing here. Nothing that could be "
+    "read measures snapper catch or feeding against the tide, or gives a temperature "
+    "at which snapper leave shallow water, and no record of catches has tested either.",
+    "It can only lower a square from its season's class. An hour with the tide running "
+    "and the water warm shows the season's map unchanged: that is the most it says.",
+    "Most of the open bay has too little tide for the tide to count, so there the map "
+    "changes with the hour only in the harbour, at its entrance and round the heads.",
+    "The classes are still the season's fifths of the bay, so at slack water less than "
+    "a fifth of the map is in the highest class.",
+    "The points along the shore, shown for shore fishing, stay the season's.",
+]
 
 
 # Stored in place of a class boundary that no cell reaches; above any stored index.
@@ -81,10 +106,6 @@ NEVER = 255
 
 def stored_break(value: float) -> int:
     return NEVER if value == inf else stored(value)
-
-
-def unstored(code: int) -> float | None:
-    return None if code == 0 else (code - 1) / STEPS
 
 
 # --- Inputs -----------------------------------------------------------------------------
@@ -101,6 +122,34 @@ class Inputs:
     reserve: list[bool]  # inside a no-take reserve
     bottom_labels: dict[str, str]
     seabed_built: str
+    tide: TidePoints | None = None  # None builds an index the tide never reaches
+
+
+@dataclass
+class TidePoints:
+    """The wet points of the tide model, in the order its constants hold them: where
+    each one is (NZTM) and the usual peak of the tide there."""
+
+    version: str
+    east: list[float]
+    north: list[float]
+    usual_peak_m_s: list[float]
+
+
+def load_tide() -> TidePoints | None:
+    """The tide model's points, from the constants the server predicts with."""
+    constants = currents.Constants()
+    if constants.usual_peak is None:
+        return None
+    lats, lons = constants.meta["lats"], constants.meta["lons"]
+    east, north = [], []
+    for i in range(len(lats) * len(lons)):
+        if constants.mask[i >> 3] & (0x80 >> (i & 7)):
+            e, n = nztm.project(lons[i % len(lons)], lats[i // len(lons)])
+            east.append(e)
+            north.append(n)
+    peaks = [knots / currents.KN_PER_M_S for knots in constants.usual_peak]
+    return TidePoints(constants.meta["version"], east, north, peaks)
 
 
 def inside(rings: list[list[tuple[float, float]]], x: float, y: float) -> bool:
@@ -161,6 +210,7 @@ def load_inputs(seabed: Path, reserves: Path) -> Inputs:
         reserve=cells_inside(grid, polygons_nztm(json.loads(reserves.read_text()))),
         bottom_labels={c["key"]: c["label"] for c in layers["bottom"]["classes"]},
         seabed_built=manifest["built"],
+        tide=load_tide(),
     )
 
 
@@ -180,6 +230,178 @@ class Built:
     manifest: dict
     shore: dict
     facts: dict
+    hourly: Hourly
+
+
+@dataclass
+class Hourly:
+    """What the server reads to work out an hour: one row for each cell an hourly factor
+    can reach, as columns of integers, and what describes them."""
+
+    meta: dict  # snapper_hourly.json
+    body: bytes  # snapper_hourly.bin.gz, before compression
+    grids: dict[str, array]  # for the site: which tide point a cell takes, and its weight
+    manifest: dict  # the "hourly" entry of manifest.json
+    facts: dict
+
+
+def nearest_points(
+    grid: grids.Grid, wanted: list[bool], tide: TidePoints, within_m: float
+) -> list[int | None]:
+    """For each wanted cell, the tide point nearest its centre, if one is within reach."""
+    buckets: dict[tuple[int, int], list[int]] = {}
+    for point, (east, north) in enumerate(zip(tide.east, tide.north, strict=True)):
+        buckets.setdefault((int(east // within_m), int(north // within_m)), []).append(point)
+    out: list[int | None] = [None] * grid.cells
+    for i in range(grid.cells):
+        if not wanted[i]:
+            continue
+        east, north = grid.centre(i)
+        col, row = int(east // within_m), int(north // within_m)
+        best, nearest = None, within_m**2
+        for near in ((col + dc, row + dr) for dc in (-1, 0, 1) for dr in (-1, 0, 1)):
+            for point in buckets.get(near, ()):
+                distance = (tide.east[point] - east) ** 2 + (tide.north[point] - north) ** 2
+                if distance < nearest or (best is None and distance == nearest):
+                    best, nearest = point, distance
+        out[i] = best
+    return out
+
+
+_TYPECODE = {"uint8": "B", "uint16": "H", "uint32": "I"}
+
+
+def build_hourly(
+    species: habitat.Species,
+    inputs: Inputs,
+    layers: dict[str, array],
+    season_weight: list[float],
+) -> Hourly:
+    """Tie each cell to what the hour's factors need, and keep only the cells they reach.
+
+    season_weight is, for each cell, the weight of the season's factors that had data
+    for it: what the hourly index divides by (habitat.hourly_index).
+    """
+    grid = inputs.grid
+    cells = grid.cells
+    seasons = list(species.seasons)
+    index = {s: layers[f"{species.key}_index_{s}.bin.gz"] for s in seasons}
+    has_index = [index[seasons[0]][i] != 0 for i in range(cells)]
+    by_tide = next((f for f in species.hourly if "counts" in f.spec), None)
+    by_cold = next((f for f in species.hourly if "cold" in f.spec), None)
+
+    # The tide: each cell takes the model's nearest point, and the tide counts there by
+    # that point's usual peak.
+    tide_weight = array("B", bytes(cells))
+    tide_point = array("H", [0]) * cells
+    points: list[int] = []
+    too_far = 0
+    if by_tide is not None and inputs.tide is not None:
+        counts = by_tide.spec["counts"]
+        nearest = nearest_points(grid, has_index, inputs.tide, counts["within_m"])
+        chosen: dict[int, int] = {}
+        for i, point in enumerate(nearest):
+            if point is None:
+                too_far += has_index[i]
+                continue
+            share = habitat.interpolate(counts["points"], inputs.tide.usual_peak_m_s[point])
+            if stored(share) > stored(0.0):
+                tide_weight[i] = stored(share)
+                chosen[point] = 0
+        points = sorted(chosen)
+        place = {point: n + 1 for n, point in enumerate(points)}
+        for i, point in enumerate(nearest):
+            if tide_weight[i]:
+                tide_point[i] = place[point]
+
+    # The water temperature: the cells cold water can lower in some season.
+    mixed: dict[str, array] = {}
+    lowered = dict.fromkeys(seasons, 0)
+    can_lower = [False] * cells
+    if by_cold is not None:
+        of, towards = by_cold.spec["of"], by_cold.spec["towards"]
+        mixed = {s: layers[f"{species.key}_{of}_{s}.bin.gz"] for s in seasons}
+        for i in range(cells):
+            if not has_index[i] or not mixed[towards][i]:
+                continue
+            other = unstored(mixed[towards][i])
+            for season in seasons:
+                if stored(habitat.held_back(unstored(mixed[season][i]), other, 1.0)) <= STEPS:
+                    lowered[season] += 1
+                    can_lower[i] = True
+
+    rows = [i for i in range(cells) if tide_weight[i] or can_lower[i]]
+    weights = sorted({season_weight[i] for i in rows})
+    columns: list[tuple[str, str, list[int]]] = [
+        ("cell", "uint32", rows),
+        ("season_weight", "uint8", [weights.index(season_weight[i]) for i in rows]),
+        ("tide_point", "uint16", [tide_point[i] for i in rows]),
+        ("tide_weight", "uint8", [tide_weight[i] for i in rows]),
+    ]
+    columns += [(f"index_{s}", "uint8", [index[s][i] for i in rows]) for s in seasons]
+    columns += [(f"mixed_{s}", "uint8", [mixed[s][i] for i in rows]) for s in mixed]
+    columns.append(("points", "uint16", points))
+    body = b""
+    for _, dtype, values in columns:
+        column = array(_TYPECODE[dtype], values)
+        if column.itemsize != int(dtype[4:]) // 8:
+            raise ValueError(f"this machine's {dtype} is not {dtype[4:]} bits")
+        if sys.byteorder == "big":
+            column.byteswap()
+        body += column.tobytes()
+
+    tide_version = inputs.tide.version if inputs.tide is not None and points else None
+    described = {
+        "species": species.key,
+        "tide_version": tide_version,
+        "grid": {"ncols": grid.ncols, "nrows": grid.nrows},
+        "steps": STEPS,
+        "season_weights": weights,
+        "layout": "gzip of the columns one after another, each little-endian, in this order",
+        "columns": [[name, dtype, len(values)] for name, dtype, values in columns],
+    }
+    # A day's file is named for this, so it changes whenever what a day is made from does:
+    # the cells, the tide model, or a number of an hourly factor.
+    specs = [f.spec for f in species.hourly]
+    digest = hashlib.sha256(body + json.dumps([described, specs], sort_keys=True).encode())
+    version = digest.hexdigest()[:8]
+    meta = {"schema": 1, "version": version} | described
+
+    tidal = sum(1 for code in tide_weight if code)
+    cell_counts = {
+        "tide": tidal,
+        "tide_in_full": sum(1 for code in tide_weight if code == stored(1.0)),
+        "tide_points": len(points),
+        "temperature": lowered,
+    }
+    spec = species.spec
+    manifest = {
+        "label": spec["hourly"]["label"],
+        "on_trial": True,
+        "summary": " ".join(spec["hourly"]["summary"].split()),
+        "how": "The season's index, times each hourly factor raised to its weight over the "
+        "weight of the season's factors. With both hourly factors at 1 it is the season's "
+        "index exactly, and it is shown in the season's own classes.",
+        "version": version,
+        "tide_version": tide_version,
+        "published": "habitat_hours.json",
+        "grids": {
+            "tide_point": {"file": f"{species.key}_tide_point.bin.gz", "dtype": "uint16"},
+            "tide_weight": {"file": f"{species.key}_tide_weight.bin.gz", "dtype": "uint8"},
+        },
+        "cells": cell_counts,
+        "factors": [
+            {k: v for k, v in f.spec.items() if k != "input" and not isinstance(v, bool)}
+            for f in species.hourly
+        ],
+        "limits": HOURLY_LIMITS,
+    }
+    grids_out = {
+        manifest["grids"]["tide_point"]["file"]: tide_point,
+        manifest["grids"]["tide_weight"]["file"]: tide_weight,
+    }
+    facts = cell_counts | {"rows": len(rows), "too_far": too_far, "version": version}
+    return Hourly(meta, body, grids_out, manifest, facts)
 
 
 def window_mean(values: list[float | None], grid: grids.Grid, half: int) -> list[float | None]:
@@ -349,6 +571,13 @@ def build(species: habitat.Species, inputs: Inputs, records: list[dict]) -> Buil
                 codes[i] = stored(habitat.combine({key: col[i] for key, col in columns}, weights))
         layers[f"{species.key}_index_{season}.bin.gz"] = codes
         index[season] = [unstored(code) for code in codes]
+    # The weight of the factors that had data for each cell: the same in every season,
+    # because a factor with a curve for each season has data in all of them or none.
+    season_weight = [
+        sum(weights[key] for key, col in columns if col[i] is not None) if rated[i] else 0.0
+        for i in range(cells)
+    ]
+    hourly = build_hourly(species, inputs, layers, season_weight)
 
     # Five classes, each a fifth of the season's rated water. The curves give the shape
     # of each season, not how one season compares with another, so the classes are cut
@@ -474,7 +703,9 @@ def build(species: habitat.Species, inputs: Inputs, records: list[dict]) -> Buil
         },
         "validation": validation,
         "limits": LIMITS,
+        "hourly": hourly.manifest,
     }
+    layers |= hourly.grids
     facts = {
         "rated_cells": sum(rated),
         "reserve_cells": reserve_cells,
@@ -494,7 +725,8 @@ def build(species: habitat.Species, inputs: Inputs, records: list[dict]) -> Buil
             for (key, season), values in parts.items()
         },
     }
-    return Built(layers, manifest, shore, facts)
+    facts["hourly"] = hourly.facts
+    return Built(layers, manifest, shore, facts, hourly)
 
 
 # --- Writing ------------------------------------------------------------------------------
@@ -562,16 +794,43 @@ def report(species: habitat.Species, facts: dict, built: str) -> str:
             f"| {g['label']} | {(g['season'] or 'all').capitalize()} | {g['places']} | "
             f"{g['auc']:.2f} | {interval} | {100 * g['share_in_top_two_fifths']:.0f}% |"
         )
-    lines += ["", "Cautions:", ""] + [f"- {text}" for text in v["cautions"]] + [""]
+    lines += ["", "Cautions:", ""] + [f"- {text}" for text in v["cautions"]]
+    h = facts["hourly"]
+    lines += [
+        "",
+        "## By the hour",
+        "",
+        "What the hourly index (on trial) can reach. It is worked out on the server for "
+        "each hour of the forecast; this build only ties the cells to what it needs.",
+        "",
+        f"- The tide counts at {h['tide']:,} cells, in full at {h['tide_in_full']:,} of "
+        f"them, through {h['tide_points']:,} points of the tide model. "
+        f"{h['too_far']:,} rated cells are too far from any point of the model to have "
+        "a tide factor.",
+        "- Cold water can lower "
+        + ", ".join(f"{n:,} cells in {season}" for season, n in h["temperature"].items())
+        + ".",
+        f"- The server reads {h['rows']:,} rows (version {h['version']}).",
+        "",
+    ]
     return "\n".join(lines)
 
 
-def write(species: habitat.Species, built: Built, out: Path, report_path: Path) -> None:
+def write(
+    species: habitat.Species, built: Built, out: Path, report_path: Path, package: Path
+) -> None:
+    """package is where the server's own files go: the species directory."""
     out.mkdir(parents=True, exist_ok=True)
     for stale in out.glob("*.bin.gz"):
         stale.unlink()
     for name, values in built.layers.items():
         grids.write_stored(out / name, values)
+    (package / f"{species.key}_hourly.json").write_text(
+        json.dumps(built.hourly.meta, indent=1) + "\n"
+    )
+    (package / f"{species.key}_hourly.bin.gz").write_bytes(
+        gzip.compress(built.hourly.body, compresslevel=9, mtime=0)
+    )
     (out / "shore.geojson").write_text(json.dumps(built.shore, separators=(",", ":")) + "\n")
     (out / "manifest.json").write_text(
         json.dumps(built.manifest, indent=1, ensure_ascii=False) + "\n"
@@ -594,7 +853,7 @@ def main() -> int:
     species = habitat.load_species(args.species)
     inputs = load_inputs(args.seabed, args.reserves)
     records = load_records(habitat.SPECIES_DIR / f"{args.species}_records.csv")
-    write(species, build(species, inputs, records), args.out, args.report)
+    write(species, build(species, inputs, records), args.out, args.report, habitat.SPECIES_DIR)
     return 0
 
 

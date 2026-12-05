@@ -14,16 +14,16 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { Protocol } from "pmtiles";
 import { comfortClass } from "./comfort";
-import { loadJson, type AerialManifest, type BoatGroup, type BoatsManifest, type ImageryManifest, type PlanetBoatGroup, type PlanetBoats, type ReliefArchive, type SeabedManifest, type Season, type Style, type VectorField } from "./data";
+import { loadJson, type AerialManifest, type BoatGroup, type BoatsManifest, type HabitatHours, type ImageryManifest, type PlanetBoatGroup, type PlanetBoats, type ReliefArchive, type SeabedManifest, type Season, type Style, type VectorField } from "./data";
 import { TOO_FEW, creditLink, describeLayer, describeSquare, squaresGeoJson } from "./planetboats";
 import { compass } from "./comfort";
 import type { Currents } from "./currents";
 import { CURRENT_LOOK, FlowLayer, type FlowLook, WIND_LOOK } from "./flow";
-import { Habitat, type HabitatPoint } from "./habitat";
+import { Habitat, type HabitatPoint, type Hour, type HourlyPart } from "./habitat";
 import type { Rgba } from "./paint";
 import { BOTTOM_COLOUR, DEPTH_BANDS, Seabed, type Overlay, type SeabedPoint } from "./seabed";
 import { store, stored } from "./storage";
-import { fmtDate, fmtMonth, fmtTime } from "./time";
+import { fmtDate, fmtHour, fmtMonth, fmtTime, fmtWeekday } from "./time";
 
 /** The study area: Bream Head to Bream Tail, out to the Hen and Chickens. */
 const BAY: [[number, number], [number, number]] = [
@@ -87,6 +87,14 @@ const SEASONS: { id: Season; label: string }[] = [
 ];
 /** Where the method, the evidence and the checks are set out. */
 const METHODS = "/methods.html";
+/** The habitat layer shows the season's index, or the hour's catch forecast (on trial). */
+type HabitatBy = "season" | "hour";
+const HABITAT_BY: { id: HabitatBy; label: string }[] = [
+  { id: "season", label: "Season" },
+  { id: "hour", label: "Catch forecast" },
+];
+/** An hour as the panel names it: "Sat 3 pm". */
+const whenOf = (hour: string): string => `${fmtWeekday(Date.parse(hour))} ${fmtHour(Date.parse(hour))}`;
 const BOAT_GROUPS: { id: BoatGroup; label: string }[] = [
   { id: "all", label: "All" },
   { id: "weekend", label: "Weekends" },
@@ -173,23 +181,45 @@ function describeHabitat(point: HabitatPoint, habitat: Habitat, style: Style): H
   }
   const chip = el("i", "", "habitat-chip");
   chip.style.background = `var(--habitat-${point.class})`;
-  head.append(chip, `${name} habitat, ${point.season}: `, el("strong", point.label.toLowerCase()));
+  const hourly = point.hourly;
+  if (hourly) {
+    head.append(chip, `${name} catch forecast, ${whenOf(hourly.hour)}: `, el("strong", point.label.toLowerCase()), " ", el("span", "on trial", "trial"));
+  } else {
+    head.append(chip, `${name} habitat, ${point.season}: `, el("strong", point.label.toLowerCase()));
+  }
   box.append(head);
 
   const rows = el("dl");
+  const bar = (suitability: number): HTMLElement => {
+    const outer = el("span", "", "habitat-bar");
+    outer.setAttribute("role", "img");
+    outer.setAttribute("aria-label", `suits ${Math.round(suitability * 10)} out of 10`);
+    outer.append(el("span"));
+    (outer.firstElementChild as HTMLElement).style.width = `${Math.round(suitability * 100)}%`;
+    return outer;
+  };
   for (const factor of point.factors) {
     const dd = el("dd");
-    if (factor.suitability == null) {
-      dd.append(el("small", "Not mapped here, so left out"));
-    } else {
-      const bar = el("span", "", "habitat-bar");
-      bar.setAttribute("role", "img");
-      bar.setAttribute("aria-label", `suits ${Math.round(factor.suitability * 10)} out of 10`);
-      bar.append(el("span"));
-      (bar.firstElementChild as HTMLElement).style.width = `${Math.round(factor.suitability * 100)}%`;
-      dd.append(bar);
-    }
+    if (factor.suitability == null) dd.append(el("small", "Not mapped here, so left out"));
+    else dd.append(bar(factor.suitability));
     rows.append(el("dt", factor.label), dd);
+  }
+  // The hour's factors, each as the server published it. One with no value was left out.
+  const aside: Record<NonNullable<HourlyPart["why"]>, string> = {
+    no_tide: "Too little tide here to count",
+    no_temperature: "No water temperature in the forecast, so left out",
+    temperature_out_of_range: "The forecast's water temperature looks wrong, so left out",
+  };
+  for (const part of hourly?.factors ?? []) {
+    const dd = el("dd");
+    if (part.suitability == null) {
+      dd.append(el("small", part.why ? aside[part.why] : "Left out"));
+    } else {
+      dd.append(bar(part.suitability));
+      if (part.inPart) dd.append(el("small", "Counts for less here: the tide is weak"));
+      if (part.key === "temperature" && hourly?.sstC != null) dd.append(el("small", `Open bay, at the surface: ${hourly.sstC.toFixed(1)} °C in the forecast`));
+    }
+    rows.append(el("dt", part.label), dd);
   }
   box.append(rows);
 
@@ -203,8 +233,14 @@ function describeHabitat(point: HabitatPoint, habitat: Habitat, style: Style): H
     );
   }
   const link = el("a", "How this is worked out");
-  link.href = METHODS;
-  note.append("Ranked against the rest of the bay this season; not a catch forecast. ", link, ".");
+  link.href = hourly ? `${METHODS}#hourly` : METHODS;
+  note.append(
+    hourly
+      ? "Where snapper are more likely to be caught this hour: the season's ranking of the bay with the tide and the day's water temperature laid over it. Rules of thumb, not yet tested against catches. A ranking, not a chance of a catch. "
+      : "Ranked against the rest of the bay this season: where the seabed suits snapper, not what the day will do. ",
+    link,
+    ".",
+  );
   box.append(note);
   return box;
 }
@@ -261,6 +297,10 @@ export class BayMap {
   private overlay = (stored("overlay") ?? "snapper") as OverlayChoice;
   /** The season the habitat layer shows: the present one until another is picked. */
   private season: Season = "summer";
+  /** Whether it shows the season's index, or the hour's catch forecast (on trial). */
+  private habitatBy: HabitatBy = stored("habitatBy") === "hour" ? "hour" : "season";
+  /** The days the hourly index is published for. They can arrive before the habitat grids do. */
+  private habitatHours: HabitatHours | null = null;
   private style: Style = "boat";
   private contours = stored("contours") !== "off";
   /** The forecast wind, drawn moving over everything else. */
@@ -386,10 +426,13 @@ export class BayMap {
     let image: ImageData;
     if (layer === "snapper" || layer === "veil") {
       if (!this.habitat) throw new Error(`no habitat tile at ${url}`);
+      // "snapper.hourly" is the hour the habitat index now holds, laid over its season.
       image =
-        layer === "snapper"
-          ? this.habitat.paintIndex(which as Season, z, x, y, px, this.colour)
-          : this.habitat.paintVeil(which as Style, z, x, y, px, this.colour);
+        layer !== "snapper"
+          ? this.habitat.paintVeil(which as Style, z, x, y, px, this.colour)
+          : which === "hourly"
+            ? this.habitat.paintIndex(this.season, z, x, y, px, this.colour, true)
+            : this.habitat.paintIndex(which as Season, z, x, y, px, this.colour);
     } else {
       image = this.seabed.paintTile(layer as Overlay, z, x, y, px, this.colour);
     }
@@ -399,8 +442,11 @@ export class BayMap {
   /** The address of a painted layer's tiles: "depth", "snapper.spring", "veil.kayak". */
   private tiles = (layer: string): string[] => [`${TILE_SCHEME}://${layer}/{z}/{x}/{y}?${this.painted}`];
 
-  /** Show a painted layer, adding it to the map the first time and repainting it if what it shows has changed. */
-  private paintedLayer(id: string, layer: string, opacity: number): void {
+  /**
+   * Show a painted layer, adding it to the map the first time and repainting it if what
+   * it shows has changed. `again` repaints it though its name is the same: the hour moved.
+   */
+  private paintedLayer(id: string, layer: string, opacity: number, again = false): void {
     const map = this.map;
     if (!map.getLayer(id)) {
       map.addSource(id, {
@@ -414,7 +460,8 @@ export class BayMap {
       // Under the shaded relief, which is under the contours, which are under the land.
       const above = this.reliefLayers[0] ?? "contours";
       map.addLayer({ id, type: "raster", source: id, paint: { "raster-opacity": opacity, "raster-fade-duration": 0 } }, above);
-    } else if (this.showing.get(id) !== layer) {
+    } else if (again || this.showing.get(id) !== layer) {
+      if (again) this.painted++;
       map.getSource<maplibregl.RasterTileSource>(id)?.setTiles(this.tiles(layer));
     }
     this.showing.set(id, layer);
@@ -448,6 +495,7 @@ export class BayMap {
     try {
       this.habitat = await Habitat.load(this.seabed.land);
       this.season = this.habitat.seasonNow();
+      this.habitat.setHours(this.habitatHours);
     } catch (error) {
       // The seabed layers still work without the habitat index.
       console.error(error);
@@ -654,23 +702,42 @@ export class BayMap {
   }
 
   /**
-   * Show the habitat index for the chosen season. For kayak and shore fishing
-   * the water out of reach is greyed, and for shore fishing the shore itself is
+   * Show the habitat index: for the chosen season, or, as the catch forecast, for the hour the
+   * panel shows, where the server has published one (on trial). If the hour's file is
+   * missing or cannot be read, the season's index is what shows. For kayak and shore
+   * fishing the water out of reach is greyed, and for shore fishing the shore itself is
    * drawn as a line of points, each rated by the water a cast can reach.
    */
   private async showHabitat(): Promise<void> {
     const map = this.map;
     const habitat = this.habitat;
-    const season = this.season;
+    const { hour, habitatBy } = this;
+    let season = this.season;
     if (!habitat) return;
+    let byHour: Hour | null = null;
+    if (habitatBy === "hour" && hour) {
+      try {
+        byHour = await habitat.hourAt(hour);
+      } catch (error) {
+        console.error(error); // and the season's index shows
+      }
+    }
     try {
-      await habitat.loadSeason(season);
+      if (!byHour) await habitat.loadSeason(season);
     } catch (error) {
       console.error(error);
       return;
     }
-    if (this.overlay !== "snapper" || this.season !== season) return; // another choice was made meanwhile
-    this.paintedLayer("seabed-snapper", `snapper.${season}`, 0.85);
+    // Another choice was made meanwhile.
+    if (this.overlay !== "snapper" || this.season !== season || this.hour !== hour || this.habitatBy !== habitatBy) return;
+    const moved = habitat.showHour(byHour);
+    if (byHour) {
+      season = habitat.seasonShown ?? season;
+      this.paintedLayer("seabed-snapper", "snapper.hourly", 0.85, moved);
+    } else {
+      this.paintedLayer("seabed-snapper", `snapper.${season}`, 0.85);
+    }
+    this.renderControl();
     if (this.style === "boat") {
       if (map.getLayer("seabed-veil")) map.setLayoutProperty("seabed-veil", "visibility", "none");
     } else {
@@ -825,6 +892,19 @@ export class BayMap {
     this.renderControl();
   }
 
+  /**
+   * The days the catch forecast is published for, or null when there are
+   * none. Like the boats, it can arrive before or after the map is ready, and again each
+   * time the page refreshes.
+   */
+  setHabitatHours(hours: HabitatHours | null): void {
+    this.habitatHours = hours;
+    if (!this.habitat) return;
+    this.habitat.setHours(hours);
+    if (this.overlay === "snapper" && this.habitatBy === "hour") void this.showHabitat();
+    this.renderControl();
+  }
+
   /** The hour the panel is showing, as written in the published files: the wind follows it. */
   setHour(iso: string): void {
     const had = this.flow.available;
@@ -833,6 +913,7 @@ export class BayMap {
     if (iso !== this.hour) {
       this.hour = iso;
       void this.loadCurrent();
+      if (this.overlay === "snapper" && this.habitatBy === "hour" && this.seabed) void this.showHabitat();
     }
     if (had !== this.flow.available || from !== this.flow.source?.id) this.renderControl();
   }
@@ -948,6 +1029,21 @@ export class BayMap {
       });
       seasons.append(button);
     }
+    const habitatBy = el("div", "", "layers-seasons");
+    habitatBy.setAttribute("role", "group");
+    habitatBy.setAttribute("aria-label", "The season's index, or the hour's");
+    for (const { id, label } of HABITAT_BY) {
+      const button = el("button", label);
+      button.type = "button";
+      button.dataset.by = id;
+      button.addEventListener("click", () => {
+        this.habitatBy = id;
+        store("habitatBy", id);
+        this.showSeabed();
+        render();
+      });
+      habitatBy.append(button);
+    }
     const groups = el("div", "", "layers-seasons");
     groups.setAttribute("role", "group");
     groups.setAttribute("aria-label", "Which passes");
@@ -983,18 +1079,27 @@ export class BayMap {
     const render = () => {
       const chosen = OVERLAYS.find((o) => o.id === this.overlay)!;
       const group = this.boats?.groups.find((g) => g.id === this.boatGroup);
+      // The hour's index is offered while the server publishes one, and shown where it reaches this hour.
+      const offered = this.overlay === "snapper" && !!this.habitat?.hourly && !!this.habitatHours && !!this.habitat.dayOf(this.hour);
+      const hourShown = offered && this.habitatBy === "hour" ? (this.habitat?.hourShown ?? null) : null;
       summary.textContent =
         this.overlay === "none"
           ? "Map layer"
           : this.overlay === "snapper"
-            ? `${chosen.label}: ${this.season}`
+            ? hourShown
+              ? `Snapper catch forecast: ${whenOf(hourShown)}`
+              : `${chosen.label}: ${this.season}`
             : this.overlay === "boats"
               ? `Boats: ${(group?.label ?? "all passes").toLowerCase()}`
               : this.overlay === "planet"
                 ? `Boats in 3 m pictures: ${this.planetGroup === "rest" ? "at rest" : "under way"}`
                 : `Seabed: ${chosen.label.toLowerCase()}`;
       key.replaceChildren();
-      seasons.hidden = this.overlay !== "snapper";
+      habitatBy.hidden = !offered;
+      for (const button of habitatBy.children) {
+        button.setAttribute("aria-pressed", String((button as HTMLElement).dataset.by === this.habitatBy));
+      }
+      seasons.hidden = this.overlay !== "snapper" || hourShown !== null;
       for (const button of seasons.children) {
         button.setAttribute("aria-pressed", String((button as HTMLElement).dataset.season === this.season));
       }
@@ -1020,12 +1125,22 @@ export class BayMap {
           key.append(swatch("--veil", "Greyed: beyond a cast. The points along the shore are rated by the water a cast can reach"));
         }
         const link = el("a", "How it is worked out");
-        link.href = METHODS;
-        note.replaceChildren(
-          `How well the depth, the bottom and the reef nearby suit ${species.name.toLowerCase()} in ${this.season}, ranked within the bay. Not a catch forecast. `,
-          link,
-          ".",
-        );
+        link.href = hourShown ? `${METHODS}#hourly` : METHODS;
+        if (hourShown) {
+          note.replaceChildren(
+            el("span", "on trial", "trial"),
+            ` The catch forecast for ${whenOf(hourShown)}: where snapper are more likely to be caught, from the ${this.habitat.seasonShown} habitat index with the tide's movement and the day's water temperature laid over it. Slack water and cold water lower a square; nothing raises one. Rules of thumb from fishing here, not yet tested against catches: a ranking, not a chance of a catch. `,
+            link,
+            ".",
+          );
+        } else {
+          note.replaceChildren(
+            offered && this.habitatBy === "hour" ? "The hour's forecast is not to hand, so this is the season's habitat index. " : "",
+            `How well the depth, the bottom and the reef nearby suit ${species.name.toLowerCase()} in ${this.season}, ranked within the bay. It knows nothing of the day. `,
+            link,
+            ".",
+          );
+        }
       } else if (this.overlay === "boats" && this.boats && group) {
         const boats = this.boats;
         const bands = boats.bands.labels.map((label, i) => swatch(`--boats-${i}`, label)).reverse();
@@ -1239,7 +1354,7 @@ export class BayMap {
     const windRow = el("label", "", "layers-contours");
     windRow.append(wind, "Wind");
 
-    box.append(summary, choices, seasons, groups, states, linesRow, key, note);
+    box.append(summary, choices, habitatBy, seasons, groups, states, linesRow, key, note);
     if (this.reliefLayers.length) box.append(shadingRow, reliefNote);
     if (photos.length) box.append(photoRow, photoChoice, pictureNote);
     box.append(windRow, windKey, windNote, tideRow, currentKey, currentNote);
@@ -1343,7 +1458,8 @@ export class BayMap {
       requestAnimationFrame(() => this.reveal(popup));
       if (spot && habitat && this.seabed) {
         const cell = this.seabed.cellAt(event.lngLat.lng, event.lngLat.lat);
-        void habitat.inspect(cell, this.season).then((point) => {
+        const asked = this.habitatBy === "hour" && habitat.hourShown ? habitat.inspectHour(cell) : habitat.inspect(cell, this.season);
+        void asked.then((point) => {
           if (!point || !popup.isOpen()) return;
           rating.append(describeHabitat(point, habitat, this.style));
           requestAnimationFrame(() => this.reveal(popup));

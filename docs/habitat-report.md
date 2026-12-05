@@ -1,6 +1,6 @@
 # Snapper habitat index: what this build holds
 
-Written by `scripts/build_habitat.py` on 2026-11-26. Do not edit by hand; the method is in [habitat.md](habitat.md).
+Written by `scripts/build_habitat.py` on 2026-12-05. Do not edit by hand; the method is in [habitat.md](habitat.md).
 
 - Water rated: 102,874 cells of 100 m (of 102,900; 26 are inside the no-take reserve and are not rated).
 - Bottom type not mapped, so left out of the index there: 12,952 cells.
@@ -57,3 +57,11 @@ Cautions:
 - These are places someone caught or saw snapper, not a survey of where snapper are and are not. Tagging boats and trawlers work ground that suits their gear: trawls cannot fish reef.
 - Most of the tagging records are one programme in November and December 1993, and their positions are given to the nearest minute of arc, about 1.5 km by 1.9 km. Each place is therefore compared as the average of the index within 1 km of it, which blurs anything finer.
 - Places fishing is good are not the same as places snapper are: gear, bait, tide and time of day decide a catch.
+
+## By the hour
+
+What the hourly index (on trial) can reach. It is worked out on the server for each hour of the forecast; this build only ties the cells to what it needs.
+
+- The tide counts at 20,375 cells, in full at 6,218 of them, through 6,043 points of the tide model. 11,632 rated cells are too far from any point of the model to have a tide factor.
+- Cold water can lower 27,501 cells in summer, 25,783 cells in autumn, 0 cells in winter, 23,601 cells in spring.
+- The server reads 39,240 rows (version 9f065517).

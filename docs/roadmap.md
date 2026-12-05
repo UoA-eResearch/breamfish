@@ -14,24 +14,27 @@ Each stage ends with something live on the site.
 | **2f Satellite picture** (built 3 December 2026, on trial) | A photograph of the harbour entrance and the northern bay from space, taken on 11 January 2026, as a layer that is off until asked for: sandbanks and channels show through the shallow water. One moment, not the water now. See [imagery.md](imagery.md) | PlanetScope, 3 m, under Planet's Education and Research Program |
 | **2g The run of the tide** (built 3 December 2026, on trial) | In the panel, the tidal current at a named place for each area, hour by hour: how fast, flood or ebb, and what share of that place's usual peak. The best hours named beside each day leave slack water out. Only the entrance is rated; in the open bay the tide is too weak. The fish index is not changed. See [currents.md](currents.md) | The tide model of 2e |
 | **2h Aerial photo** (built 4 December 2026, on trial) | LINZ's aerial photographs of the shore, the harbour and the islands at about 1 m to a pixel, as the other choice under the Photo switch. No one day, and the middle of the bay was not flown. See [imagery.md](imagery.md#the-aerial-photo) | LINZ Northland 0.3 m aerial survey, 2023 to 2025, CC BY 4.0 |
-| 3 Dynamic index | Hourly seven-day frames, time slider, a "why this score" panel, best-window summary, offline caching | Satellite sea temperature, tide stage and range, Ruakaka river flow |
+| **3a Catch forecast by the hour** (built 5 December 2026, on trial) | A "Catch forecast" switch on the snapper layer: the season's habitat index with the hour's tidal movement and the day's water temperature laid over it, for each hour of the seven-day forecast. Slack water and cold water lower a square; nothing raises one. A tap shows each factor's bar. A ranking in five classes, not yet tested against catches. See [habitat.md](habitat.md#by-the-hour-the-catch-forecast) | The tide model of 2e, Open-Meteo's sea surface temperature |
+| 3 Dynamic index | What is left of it: wind against tide in the catch forecast (decided 3 December 2026, not built), a better water temperature, a "why this score" panel beyond the factor bars, offline caching. The hour strip and the best hours of each day are in the panel already | Satellite sea temperature, bottom temperature from fishing-gear sensors, Ruakaka river flow |
 | 4 Evidence loop | A "how good is this?" page, bottom temperature from fishing-gear sensors, a templated daily briefing, a rules watcher, an optional catch log, weak labels from published fishing reports | Mangōpare sensors, fishing reports |
 | 5 Cluster | Nearshore waves replace the proxies; a daily wind forecast at about 1 km replaces the lattice | One-off and daily jobs on a Slurm cluster |
 | 6 More species | Kingfish, kahawai, trevally, gurnard, john dory | As above |
 
-## Why a habitat index and not a catch prediction
+## From a habitat index to a catch forecast
 
-A catch predictor needs records of where and when fish were caught. For this bay those do not exist in public: commercial catch is published only for areas thousands of square kilometres across, and recreational catch only as regional tables. See [data-sources.md](data-sources.md).
+A catch forecast fitted to data needs records of where and when fish were caught. For this bay those do not exist in public: commercial catch is published only for areas thousands of square kilometres across, and recreational catch only as regional tables. See [data-sources.md](data-sources.md).
 
-So the fish layer will be a **habitat and conditions index**:
+So the fish layer is built the other way round, from what is known of where snapper live and of how the day changes the fishing. It is a **habitat index** for the season, and by the hour a **catch forecast**. The second name is the owner's decision of 5 December 2026: "I would like wording to reflect catch forecast or catch probability. As difficult as this might be, I don't want this to only be a comfort estimation." Both are:
 
-- built from published response curves (depth by season, bottom type, distance to reef edge, water temperature, tide stage), one file per species with a citation for each curve. Stage 2 has the first three; see [habitat.md](habitat.md);
+- built from response curves (depth by season, bottom type, distance to reef edge, and by the hour tidal movement and water temperature), one file per species. Each curve says what is published and what was decided here. The first three lean on published studies. The two hourly ones are the owner's rules of thumb (3 and 5 December 2026), which nothing that could be read measures; see [habitat.md](habitat.md);
 - combined as a weighted geometric mean, so every cell can show how much each factor contributed;
 - shown in five classes, not as a percentage;
-- checked against the point records that do exist, with the result published on the site;
+- checked against the point records that do exist, with the result published on the site. The hourly factors have nothing to be checked against yet;
 - masked inside the no-take reserve.
 
-Wind and sea state do not enter the fish index. They grey a cell out for a fishing style when it is not comfortable to be there.
+The forecast is a ranking. It becomes a **catch probability**, a figure for the chance of a catch, only when its classes have been set against dated, placed records of catches. That is what the catch log and the fishing reports of stage 4 are for. With the fish layer worded as a forecast they are what would let it be tested, so they matter more to it than their place in the table suggests.
+
+Wind and sea state do not enter the fish index yet. They grey a cell out for a fishing style when it is not comfortable to be there. Wind against tide is to go into the catch forecast (the owner's decision of 3 December 2026); it is not built.
 
 A catch log comes later, to start building the local dataset that would let the index be tested and eventually fitted.
 
@@ -40,6 +43,14 @@ A catch log comes later, to start building the local dataset that would let the 
 - **The 2023 fish atlas** (Stephenson et al.) has not been compared with the index. Its demersal fish layers are a 1.8 GB download.
 - **Tows that caught no snapper.** The research trawl records would allow a presence-and-absence test; only the tows that caught snapper are used so far.
 - **Accessible shoreline.** Shore reach is every stretch of mainland shore. Whether it can be reached on foot (a road, a track, a beach) is not checked.
+
+## Left over from stage 3a
+
+- **Wind against tide** is decided and not built. A day's file and the tap panel take one more hourly factor without changing shape ([habitat.md](habitat.md)).
+- **The water temperature is the weakest part.** It is a forecast model's figure for the surface of the open bay, one for the whole map. [data-sources.md](data-sources.md) says which of three sources would do better, and why none has been added.
+- **Nothing tests the hourly factors.** Dated catch records would: the fishing reports chosen on 27 November 2026 as the next source of records carry a date and sometimes a state of tide.
+- **Sources that could not be read** and could change the temperature factor are listed in [habitat.md](habitat.md#what-could-not-be-read): chiefly Paul 1968 (water temperatures in the Hauraki Gulf in the years of Paul's trawls) and a 2024 paper on juvenile snapper leaving a reef, both behind a publisher's wall, and Hartill 2003 on the tide, behind a bot check.
+- **The shore points stay the season's.** Shore fishing's rated points do not change with the hour.
 
 ## Left over from stage 2c
 
@@ -54,15 +65,17 @@ A catch log comes later, to start building the local dataset that would let the 
 - **Classes are cut within each season.** The curves give the shape of a season, not how one season compares with another, so "highest" means the best fifth of the bay for that time of year.
 - **Depth merge:** LiDAR where valid, multibeam across the middle of the bay, chart soundings elsewhere, a global grid as background, with a `depth_source` layer so the site can show how good the depth is at each spot. Depths are metres below chart datum at Marsden Point, which is 1.746 m below the LiDAR's datum, NZVD2016. Built in stage 1; see [seabed.md](seabed.md).
 - **Bottom type** keeps "soft sediment, sand or mud not told apart" as a class of its own, because that is all the habitat map says for most of the open bay. Stage 2 response curves must treat it as such and not as sand.
-- **Delivery:** static files only. Compressed byte grids for static factors, then the index and its factor contributions per hour, painted in the browser a map tile at a time. No tile server, no API. The formula lives in Python.
+- **Delivery:** static files only. Compressed byte grids for static factors, then the index and its factor contributions per hour, a file a day, painted in the browser a map tile at a time. No tile server, no API. The formula lives in Python.
+- **An hour can only lower a square.** The catch forecast is the season's index times each hourly factor raised to its weight over the season's weights, shown in the season's own classes. With the tide running and the water warm it is the season's map exactly (5 December 2026; the form was chosen here and is the owner's to change).
+- **Water temperature moves the depth score, and adds no curve of its own.** Cold water takes a square's depth score from its season's curve towards the winter curve the file already has, so the seasonal move is not counted twice.
 - **Shore fishing** is scored per stretch of shoreline, not per grid cell: a point every 100 m, rated by the water a cast can reach.
 - **Left out on purpose:** solunar tables, moon phase (spring and neap range is kept, through the tide), barometric pressure. Also collecting photographs from social media or through an image search: the platforms strip positions from the copies they show, their terms forbid it, and Google's search API closes on 1 January 2027 ([data-sources.md](data-sources.md)).
 - **Relief is drawn only where the depth was measured**, by LiDAR or multibeam, and never on charted water: between soundings the surface is a guess, and shading it would draw reefs nobody measured. It is flat shading, shipped as map tiles made once from each survey's own grid; the browser computes nothing.
-- **Wind is drawn, not scored.** The streaks on the map show the forecast as published. Strength is carried by speed, length and weight of line, not colour, because every colour on the map already means something. Nothing about the wind enters the fish index.
+- **Wind is drawn, not scored.** The streaks on the map show the forecast as published. Strength is carried by speed, length and weight of line, not colour, because every colour on the map already means something. Nothing about the wind enters the fish index yet; wind against tide is to (3 December 2026).
 
 ## Where a cluster helps, and where it does not
 
-It does not help the website or the hourly pipeline, which take seconds on one small server. It does not help the fish index either: that is short of records, not of computing. It helps with the physics, in two one-off jobs whose results are small files the server can use indefinitely, and one daily job:
+It does not help the website or the hourly pipeline, which take seconds on one small server. It does not help the fish index directly: that is short of records, not of computing. (The hourly index does read the tide model the cluster ran, as constants committed here.) It helps with the physics, in two one-off jobs whose results are small files the server can use indefinitely, and one daily job:
 
 1. **A 2D tidal model of the harbour and bay.** Built 29 November 2026 with SCHISM, reduced to harmonic constants for each place, and on the site on trial: [currents.md](currents.md). Nobody publishes currents at the harbour entrance as data, so it is checked on levels at Marsden Point.
 2. **A nearshore wave lookup table** (SWAN, as a job array over offshore height, period and direction), because the public wave forecast stops several kilometres offshore.

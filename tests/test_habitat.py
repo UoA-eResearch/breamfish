@@ -61,6 +61,47 @@ def test_a_class_nothing_reaches_has_a_boundary_at_infinity():
     assert breaks == [0.3, 0.3, inf, inf]
 
 
+def test_an_hourly_factor_at_one_leaves_the_seasons_index_as_it_was():
+    assert habitat.hourly_index(0.6, 3.0, []) == pytest.approx(0.6)
+    assert habitat.hourly_index(0.6, 3.0, [(1.0, 1.0), (1.0, 1.0)]) == pytest.approx(0.6)
+    # And one with no weight at a cell, as the tide has in the open bay, changes nothing.
+    assert habitat.hourly_index(0.6, 3.0, [(0.3, 0.0)]) == pytest.approx(0.6)
+
+
+def test_an_hourly_factor_counts_as_much_as_a_seasons_factor_of_its_weight():
+    weights = {"depth": 1.0, "bottom": 1.0, "reef": 1.0}
+    season = habitat.combine({"depth": 0.8, "bottom": 0.5, "reef": 0.9}, weights)
+    # Slack water at 0.3 lowers the index exactly as a depth score cut to 0.3 of itself.
+    cut = habitat.combine({"depth": 0.8 * 0.3, "bottom": 0.5, "reef": 0.9}, weights)
+    assert habitat.hourly_index(season, 3.0, [(0.3, 1.0)]) == pytest.approx(cut)
+    # It can only lower, and lowers more where fewer of the season's factors had data.
+    assert habitat.hourly_index(season, 3.0, [(0.3, 1.0)]) < season
+    assert habitat.hourly_index(0.6, 2.0, [(0.3, 1.0)]) < habitat.hourly_index(
+        0.6, 3.0, [(0.3, 1.0)]
+    )
+    # Half the weight, as where the tide is weak, is half the effect on the logarithm.
+    half = habitat.hourly_index(0.6, 3.0, [(0.3, 0.5)])
+    assert half == pytest.approx(0.6 * 0.3 ** (0.5 / 3.0))
+
+
+def test_cold_water_takes_a_score_towards_the_other_curve_and_never_past_it():
+    # Not cold: the cell's own score. Fully cold: the other curve's, if that is lower.
+    assert habitat.held_back(1.0, 0.4, 0.0) == 1.0
+    assert habitat.held_back(1.0, 0.4, 1.0) == pytest.approx(0.4)
+    assert habitat.held_back(1.0, 0.4, 0.5) == pytest.approx(0.7)
+    # Where the other curve is the higher one (deep water in winter) nothing is raised.
+    assert habitat.held_back(0.5, 1.0, 1.0) == 1.0
+    assert habitat.held_back(0.5, 0.5, 1.0) == 1.0
+    # A score of nothing cannot be lowered further.
+    assert habitat.held_back(0.0, 0.0, 1.0) == 1.0
+
+
+def test_stored_values_keep_two_hundred_steps_and_zero_for_nothing():
+    assert habitat.stored(None) == 0 and habitat.unstored(0) is None
+    assert habitat.stored(0.0) == 1 and habitat.stored(1.0) == 201
+    assert habitat.unstored(habitat.stored(0.615)) == pytest.approx(0.615)
+
+
 def test_auc_is_the_chance_a_record_outranks_the_background():
     background = [0.1, 0.2, 0.3, 0.4]
     assert habitat.auc([0.5], background) == 1.0
@@ -81,6 +122,9 @@ def snapper():
 def test_the_snapper_file_loads_and_every_month_has_a_season(snapper):
     assert snapper.scientific_name == "Chrysophrys auratus"
     assert [f.key for f in snapper.factors] == ["depth", "bottom", "reef"]
+    # The season's index is made of those three; these are laid over it hour by hour.
+    assert [f.key for f in snapper.hourly] == ["tide", "temperature"]
+    assert all(f.hourly for f in snapper.hourly) and not any(f.hourly for f in snapper.factors)
     assert snapper.season_of(11) == "spring" and snapper.season_of(12) == "summer"
     assert {snapper.season_of(m) for m in range(1, 13)} == set(snapper.seasons)
 
@@ -90,12 +134,15 @@ def test_every_number_in_the_snapper_file_has_a_source_or_owns_up(snapper):
     reference that exists, with a place to read it."""
     references = snapper.spec["reference"]
     cited = set()
-    for factor in snapper.factors:
+    for factor in snapper.factors + snapper.hourly:
         spec = factor.spec
         assert spec["evidence"], factor.key
         cited |= {item["ref"] for item in spec["evidence"]}
         assert spec["confidence"] and spec["limits"], factor.key
-        curves = spec["curve"].values() if "curve" in spec else [spec] if "points" in spec else []
+        curves = list(spec["curve"].values()) if "curve" in spec else []
+        curves += [spec] if "points" in spec else []
+        curves += [spec[table] for table in ("counts", "cold") if table in spec]
+        assert curves or "scores" in spec, factor.key
         for curve in curves:
             assert curve["basis"].strip() and curve["judgement"].strip(), factor.key
         if "scores" in spec:
@@ -136,11 +183,59 @@ def test_distance_from_reef_falls_away_but_never_to_nothing(snapper):
     assert values[0] == 1.0 and values[-1] == 0.4
 
 
+def test_the_tide_suits_from_half_its_usual_peak_and_least_at_dead_slack(snapper):
+    tide = snapper.factor("tide")
+    values = [tide.suitability(share, "") for share in (0, 0.1, 0.25, 0.4, 0.5, 0.9, 1.6)]
+    assert values == sorted(values)
+    assert values[0] == 0.3 and values[2] == 0.5 and values[4:] == [1.0, 1.0, 1.0]
+    # The knee is the site owner's quarter, and "full" is what the forecast calls running.
+    from breamfish import config
+
+    assert tide.spec["points"][1][0] == config.TIDE_RUN["slack_share"]
+    assert tide.spec["points"][2][0] == config.TIDE_RUN["running_share"]
+    # It counts by the usual peak of the tide: not at all in the open bay.
+    counts = tide.spec["counts"]["points"]
+    assert habitat.interpolate(counts, 0.05) == 0.0
+    assert habitat.interpolate(counts, 0.15) == pytest.approx(0.5)
+    assert habitat.interpolate(counts, 0.6) == 1.0
+
+
+def test_cold_water_holds_the_shallows_back_and_does_nothing_in_winter(snapper):
+    cold = snapper.factor("temperature")
+    depth = snapper.factor(cold.spec["of"])
+    assert cold.spec["towards"] == "winter" and cold.weight == depth.weight
+    assert habitat.how_cold(cold, 14.0) == 1.0 and habitat.how_cold(cold, 19.0) == 0.0
+    assert 0 < habitat.how_cold(cold, 16.4) < 1
+
+    def left(metres, season, temperature):
+        return habitat.held_back(
+            depth.suitability(metres, season),
+            depth.suitability(metres, "winter"),
+            habitat.how_cold(cold, temperature),
+        )
+
+    # A cold spring day: 12 m scores what the winter curve gives it, and 5 m is held back.
+    assert left(12, "spring", 15.0) * depth.suitability(12, "spring") == pytest.approx(
+        depth.suitability(12, "winter")
+    )
+    assert left(5, "spring", 15.0) < 1 and left(5, "summer", 15.0) < left(5, "spring", 15.0)
+    # Deep water is never lowered, warm water lowers nothing, and winter is winter already.
+    for season in snapper.seasons:
+        assert left(45, season, 15.0) == 1.0
+        assert left(8, season, 19.0) == 1.0
+    assert all(left(metres, "winter", 12.0) == 1.0 for metres in (0, 3, 8, 15, 25, 60))
+
+
 def test_a_broken_species_file_is_refused(tmp_path, snapper):
     text = (habitat.SPECIES_DIR / "snapper.toml").read_text()
     cases = {
         "summer = [12, 1, 2]": "summer = [12, 1]",  # February has no season
         "weight = 1.0": "weight = 0",
+        # The mix of depth curves is only the season's index again if it weighs the same.
+        'weight = 1.0\nof = "depth"': 'weight = 0.5\nof = "depth"',
+        'towards = "winter"': 'towards = "midwinter"',
+        "points = [[0.1, 0.0], [0.2, 1.0]]": "points = [[0.2, 0.0], [0.1, 1.0]]",
+        "within_m = 300": "within_m = 0",
         "points = [[0, 1.0], [100, 0.9], [300, 0.6], [700, 0.4]]": "points = [[0, 1.0], "
         "[300, 0.9], [100, 0.6]]",  # values out of order
         'ref = "egli2004"': 'ref = "nobody2099"',

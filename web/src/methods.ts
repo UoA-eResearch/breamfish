@@ -4,10 +4,13 @@
 // which scripts/build_habitat.py writes from the species file; this page lays
 // it out and works nothing out itself. The boat count below it is laid out the
 // same way from /boats/manifest.json (scripts/build_boats.py), and the tidal
-// currents from /data/currents.json (scripts/currents/check.py).
+// currents from /data/currents.json (scripts/currents/check.py). The habitat and
+// conditions index, on trial, is the manifest's "hourly" entry, with the days the
+// server has published (/data/habitat_hours.json).
 
 import "./style.css";
-import { loadJson, type BoatsManifest, type CurrentsIndex, type Curve, type HabitatFactor, type HabitatManifest, type PlanetBoats, type Season, type Status, type ValidationGroup } from "./data";
+import { loadJson, type BoatsManifest, type CurrentsIndex, type Curve, type HabitatFactor, type HabitatHours, type HabitatManifest, type HourlyFactor, type PlanetBoats, type Season, type Status, type ValidationGroup } from "./data";
+import { fmtDay } from "./time";
 import { PLANET_BOATS_SOURCE, PLANET_BOATS_URL, describeMethod, usable } from "./planetboats";
 
 type Child = Node | string;
@@ -33,8 +36,8 @@ function table(head: string[], rows: Child[][], caption = ""): HTMLElement {
   return wrap;
 }
 
-/** A curve as two rows: the value, and how well it suits (0 to 1). */
-function curveTable(points: Curve, unit: string, what: string, caption: string): HTMLElement {
+/** A curve as two rows: the value, and how well it suits (0 to 1), or whatever else `gives` names. */
+function curveTable(points: Curve, unit: string, what: string, caption: string, gives = "Suits"): HTMLElement {
   const wrap = el("div");
   wrap.className = "doc-table";
   const row = (label: string, cells: string[]) => {
@@ -48,7 +51,7 @@ function curveTable(points: Curve, unit: string, what: string, caption: string):
     el(
       "tbody",
       row(`${what} (${unit})`, points.map(([value], i) => (i === points.length - 1 ? `${value} and over` : String(value)))),
-      row("Suits", points.map(([, suits]) => suits.toFixed(2).replace(/0$/, ""))),
+      row(gives, points.map(([, suits]) => suits.toFixed(2).replace(/0$/, ""))),
     ),
   );
   wrap.append(t);
@@ -82,9 +85,14 @@ function factorSection(factor: HabitatFactor, manifest: HabitatManifest): HTMLEl
   }
   said("", factor.note);
   said("What this cannot show:", factor.limits);
+  section.append(el("h4", "What the studies say"), evidenceList(factor.evidence, manifest));
+  return section;
+}
 
+/** The studies a factor leans on, each with what it says. */
+function evidenceList(evidence: { ref: string; says: string }[], manifest: HabitatManifest): HTMLElement {
   const list = el("ul");
-  for (const item of factor.evidence) {
+  for (const item of evidence) {
     const ref = manifest.references[item.ref];
     const link = el("a", ref.citation);
     link.href = ref.url;
@@ -92,8 +100,76 @@ function factorSection(factor: HabitatFactor, manifest: HabitatManifest): HTMLEl
     link.rel = "noopener";
     list.append(el("li", item.says, " ", el("small", link)));
   }
-  section.append(el("h4", "What the studies say"), list);
+  return list;
+}
+
+/** One hourly factor: its curve, where it counts or how cold counts, and what it rests on. */
+function hourlySection(factor: HourlyFactor, manifest: HabitatManifest): HTMLElement {
+  const section = el("section", el("h3", factor.label));
+  if (factor.confidence) section.append(el("p", el("strong", "How sure: "), factor.confidence, "."));
+  const said = (label: string, text?: string) => text && section.append(el("p", el("strong", `${label} `), text.trim()));
+  if (factor.points) {
+    section.append(curveTable(factor.points, factor.unit ?? "", "The hour's current", "Every hour"));
+    said("What is published:", factor.basis);
+    said("What was decided here:", factor.judgement);
+  }
+  if (factor.counts) {
+    section.append(curveTable(factor.counts.points, factor.counts.unit, "Usual peak of the tide", "How much of its weight it has at a square", "Counts"));
+    said("What is published:", factor.counts.basis);
+    said("What was decided here:", factor.counts.judgement);
+  }
+  if (factor.cold) {
+    section.append(curveTable(factor.cold.points, factor.cold.unit, "The day's water", `How cold it counts as: at 1 a square scores what the ${factor.towards} ${factor.of} curve gives it`, "Cold"));
+    said("What is published:", factor.cold.basis);
+    said("What was decided here:", factor.cold.judgement);
+  }
+  said("", factor.note);
+  said("What this cannot show:", factor.limits);
+  section.append(el("h4", "What the studies say"), evidenceList(factor.evidence, manifest));
   return section;
+}
+
+/** The catch forecast: the season's index with the hour laid over it. On trial. */
+function renderHourly(manifest: HabitatManifest, hours: HabitatHours | null): Node[] {
+  const hourly = manifest.hourly;
+  if (!hourly) return [];
+  const weights = hourly.factors.map((f) => `${f.label.toLowerCase()} ${f.weight}`).join(", ");
+  const { cells } = hourly;
+  const out: Node[] = [
+    el("h2", "By the hour: the catch forecast"),
+    el("p", el("strong", hourly.summary)),
+    el(
+      "p",
+      "Choose “Catch forecast” under the snapper layer and the map follows the hour chosen in the panel. Tap the water and each of the season's factors and each of the hour's is shown as a bar.",
+    ),
+    el(
+      "p",
+      `${hourly.how} The weights are: ${weights}. So an hourly factor counts for as much as one of the season's three, a square that neither reaches keeps its season's index, and nothing here can raise a square above what its season gives it.`,
+    ),
+    el(
+      "p",
+      `The tide counts at ${cells.tide.toLocaleString("en-NZ")} of the 100 m squares, in full at ${cells.tide_in_full.toLocaleString("en-NZ")} of them: the harbour, its entrance and round the heads. Each takes the tide at the nearest of ${cells.tide_points.toLocaleString("en-NZ")} points of the site's own tide model, which is described further down this page.`,
+    ),
+  ];
+  for (const factor of hourly.factors) out.push(hourlySection(factor, manifest));
+  const usable = hours !== null && hours.schema === 1 && hours.version === hourly.version ? hours : null;
+  if (usable) {
+    const state = { ok: "", missing: "none in the forecast: left out", out_of_range: "outside the range used: left out" };
+    out.push(
+      el("h3", "The water temperature each day is rated on"),
+      el("p", `${usable.temperature.what}. A figure outside ${usable.temperature.range_c[0]} to ${usable.temperature.range_c[1]} °C is taken as a fault and left out.`),
+      table(
+        ["Day", "Sea surface", "Counts as cold"],
+        usable.days.map((day) => {
+          const { sst_c, cold } = day.temperature;
+          const note = state[day.temperature.state];
+          return [fmtDay(Date.parse(day.hours[0])), sst_c == null ? "none" : `${sst_c.toFixed(1)} °C`, note || (cold == null ? "" : cold.toFixed(2))];
+        }),
+      ),
+    );
+  }
+  out.push(el("h3", "What it cannot tell you"), el("ul", ...hourly.limits.map((text) => el("li", text))));
+  return out;
 }
 
 function validationRow(group: ValidationGroup): Child[] {
@@ -111,7 +187,7 @@ function render(manifest: HabitatManifest): Node[] {
     el("p", `It is for: ${species.applies_to.toLowerCase()} (`, el("em", species.scientific_name), ")."),
     el(
       "p",
-      "Nobody publishes where fish are caught in this bay at a scale that would let a catch forecast be built or tested. So this is built the other way round: from what studies of north-east New Zealand say about where snapper live, applied to the map of the seabed. Each number below is given with the study it leans on, and with what had to be decided without one.",
+      "Nobody publishes where fish are caught in this bay at a scale that would let a catch forecast be fitted or tested. So this is built the other way round: from what studies of north-east New Zealand say about where snapper live, applied to the map of the seabed. The catch forecast further down this page starts from it. Each number below is given with the study it leans on, and with what had to be decided without one.",
     ),
   );
 
@@ -187,8 +263,16 @@ function render(manifest: HabitatManifest): Node[] {
 }
 
 const target = document.getElementById("methods")!;
+const hourlyTarget = document.getElementById("hourly");
 loadJson<HabitatManifest>("/habitat/manifest.json")
-  .then((manifest) => target.replaceChildren(...render(manifest)))
+  .then(async (manifest) => {
+    target.replaceChildren(...render(manifest));
+    if (!hourlyTarget || !manifest.hourly) return;
+    // The days are the server's; the page says how the index is made with or without them.
+    const hours = await loadJson<HabitatHours>("/data/habitat_hours.json").catch(() => null);
+    hourlyTarget.replaceChildren(...renderHourly(manifest, hours));
+    if (window.location.hash === "#hourly") hourlyTarget.scrollIntoView();
+  })
   .catch((error) => {
     console.error(error);
     target.replaceChildren(el("p", "The habitat index could not be loaded just now. Please try again shortly."));

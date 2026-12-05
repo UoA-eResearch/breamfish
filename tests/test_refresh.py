@@ -7,7 +7,7 @@ from datetime import timedelta
 import pytest
 from conftest import AT_NOW, FIRST_CANNED, NOW, WIND_FIELD, fake_get
 
-from breamfish import currents, refresh
+from breamfish import currents, habitat_hours, refresh
 
 DOWN = RuntimeError("connection refused")
 SENTINEL = b'{"schema": 1, "note": "the last good file"}\n'
@@ -18,6 +18,14 @@ def no_currents(monkeypatch):
     """A week of currents takes seconds to predict, and test_currents.py covers it."""
     calls = []
     monkeypatch.setattr(currents, "publish_into", lambda *args: calls.append(args))
+    return calls
+
+
+@pytest.fixture(autouse=True)
+def no_habitat_hours(monkeypatch):
+    """The same for the habitat index by the hour, which test_habitat_hours.py covers."""
+    calls = []
+    monkeypatch.setattr(habitat_hours, "publish_into", lambda *args: calls.append(args))
     return calls
 
 
@@ -314,6 +322,62 @@ def test_a_fault_in_the_currents_leaves_the_rest_of_the_run_alone(
     assert refresh.run(tmp_path, fake_get(responses), NOW) == 0
     assert (tmp_path / "published" / "status.json").exists()
     assert "currents.json left as it was" in capsys.readouterr().err
+
+
+def test_run_makes_the_hourly_habitat_index_from_the_same_hours_and_the_sea_forecast(
+    tmp_path, responses, no_habitat_hours
+):
+    assert refresh.run(tmp_path, fake_get(responses), NOW) == 0
+    published, inputs, constants, marine, hours, now = no_habitat_hours[0]
+    assert published == tmp_path / "published"
+    assert inputs.meta["tide_version"] == constants.meta["version"]
+    assert hours == refresh.publish.window(NOW) and now == NOW
+    # The canned sea forecast holds twelve hours from 00:00 UTC, the window's fourteenth.
+    assert len(marine) == 3
+    found = habitat_hours.temperature_of(marine, hours[13:24])
+    assert found["state"] == "ok" and found["hours"] == 11
+    assert 19.0 < found["sst_c"] < 21.0
+
+
+def test_with_the_sea_forecast_down_the_hourly_index_is_still_made(
+    tmp_path, responses, no_habitat_hours
+):
+    responses["/v1/marine"] = DOWN
+    assert refresh.run(tmp_path, fake_get(responses), NOW) == 0
+    _, _, _, marine, hours, _ = no_habitat_hours[0]
+    # With no sea forecast there is no temperature: the factor is left at 1, the tide stays.
+    assert marine is None
+    assert habitat_hours.temperature_of(marine, hours[13:24])["state"] == "missing"
+
+
+def test_a_fault_in_the_hourly_habitat_index_leaves_its_files_and_the_run_alone(
+    tmp_path, responses, monkeypatch, capsys
+):
+    published = tmp_path / "published"
+    published.mkdir()
+    (published / "habitat_hours.json").write_bytes(SENTINEL)
+
+    def broken(*args):
+        raise ValueError("snapper_hourly.json was built for another tide model")
+
+    for target, name in ((habitat_hours, "publish_into"), (habitat_hours.Inputs, "load")):
+        monkeypatch.setattr(target, name, broken)
+        assert refresh.run(tmp_path, fake_get(responses), NOW) == 0
+        assert (published / "habitat_hours.json").read_bytes() == SENTINEL
+        assert read(tmp_path, "status.json")["ok"] is True
+        assert "habitat_hours.json left as it was" in capsys.readouterr().err
+
+
+def test_without_the_constants_the_hourly_habitat_index_is_left_as_it_was(
+    tmp_path, responses, monkeypatch, no_habitat_hours, capsys
+):
+    def broken():
+        raise ValueError("tide_currents.bin.gz does not match tide_currents.json")
+
+    monkeypatch.setattr(currents, "Constants", broken)
+    assert refresh.run(tmp_path, fake_get(responses), NOW) == 0
+    assert no_habitat_hours == []
+    assert "habitat_hours.json left as it was" in capsys.readouterr().err
 
 
 def test_run_publishes_the_run_of_the_tide_with_the_conditions(tmp_path, responses):
