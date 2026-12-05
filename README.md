@@ -14,7 +14,7 @@ Stage 2c shades the map where the depth was measured, so reefs, channels and ban
 
 Stage 2 adds a snapper habitat map: each 100 m square ranked, season by season, by how well its depth, its bottom and its distance from reef suit snapper, going by published studies. It is a **habitat index**: nobody publishes where fish are caught in this bay, so it is built from where studies say snapper live and not fitted to catches. The site's methods page gives every curve with the study it leans on, how the index tests against the few real records, and what it cannot tell you. See [docs/habitat.md](docs/habitat.md) and [docs/roadmap.md](docs/roadmap.md).
 
-Stage 3a adds a **catch forecast**, on trial: that index with the hour's tide and the day's water temperature laid over it, for each hour of the seven-day forecast. It says where and when snapper are more likely to be caught, as a ranking in five classes. It rests on rules of thumb from fishing here and has not been tested against catches yet, so it gives no figure for the chance of a catch.
+Stage 3a adds a **catch forecast**, on trial: that index with the hour's tide, the forecast wind against it and the day's water temperature laid over it, for each hour of the seven-day forecast. It says where and when snapper are more likely to be caught, as a ranking in five classes. It rests on rules of thumb from fishing here and has not been tested against catches yet, so it gives no figure for the chance of a catch.
 
 ## How it works
 

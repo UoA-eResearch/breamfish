@@ -40,26 +40,72 @@ Built 5 December 2026, on trial. The map's "Catch forecast" switch shows it for 
 
 - 3 December 2026: tidal movement goes in. Slack is where the modelled current is under a quarter of its usual peak at that place.
 - 5 December 2026: water temperature goes in. "Snapper don't come into shallow water when the water is colder".
-- 3 December 2026: wind against tide will go in too. It is not built yet.
+- 3 December 2026: wind against tide goes in too, "not only comfort". Built 5 December 2026 ([below](#wind-against-tide)).
 
 **The name is the owner's too** (5 December 2026): "I would like wording to reflect catch forecast or catch probability. As difficult as this might be, I don't want this to only be a comfort estimation." It was first built as the "habitat and conditions index", worded as not a catch forecast; that wording is gone.
 
-What the word claims, and what it does not. It is a forecast in the plain sense: for each hour ahead it says where in the bay snapper are more likely to be caught, from the habitat, the tide and the water temperature. It is shown as the season's five classes. It is not yet a **probability**: a probability is a figure for the chance of a catch, and to give one the classes have to be set against records of catches, dated and placed, to see how much better "highest" fishes than "low". There are no such records yet. Getting them is the work that would turn the forecast's classes into chances: the catch log and the dated fishing reports of [the roadmap](roadmap.md)'s stage 4. Until then the site says beside the forecast that it is on trial and untested.
+What the word claims, and what it does not. It is a forecast in the plain sense: for each hour ahead it says where in the bay snapper are more likely to be caught, from the habitat, the tide, the wind against it and the water temperature. It is shown as the season's five classes. It is not yet a **probability**: a probability is a figure for the chance of a catch, and to give one the classes have to be set against records of catches, dated and placed, to see how much better "highest" fishes than "low". There are no such records yet. Getting them is the work that would turn the forecast's classes into chances: the catch log and the dated fishing reports of [the roadmap](roadmap.md)'s stage 4. Until then the site says beside the forecast that it is on trial and untested.
 
-Nothing that could be read measures snapper catch or feeding against the tide, and nothing gives a temperature at which larger snapper leave shallow water. What was read, and how much of each source, is in each factor's `basis` and evidence in [the species file](../src/breamfish/species/snapper.toml). Two studies bear on the temperature rule, one each way. In the Mahurangi Harbour the oldest snapper were fewer in winter and spring than in the warmer months, though most tagged fish stayed (Usmar 2010); temperature there moved so closely with the season that the study could not tell the two apart. Against the rule as far as it goes: 16,165 snapper caught from private boats in 2024, whose capture depth "did not vary much during the year" (Maggs and others 2026). So both factors rest on the owner's judgement, their confidence is low, and the species file says so in each `judgement`.
+Nothing that could be read measures snapper catch or feeding against the tide, and nothing gives a temperature at which larger snapper leave shallow water. What was read, and how much of each source, is in each factor's `basis` and evidence in [the species file](../src/breamfish/species/snapper.toml). Two studies bear on the temperature rule, one each way. In the Mahurangi Harbour the oldest snapper were fewer in winter and spring than in the warmer months, though most tagged fish stayed (Usmar 2010); temperature there moved so closely with the season that the study could not tell the two apart. Against the rule as far as it goes: 16,165 snapper caught from private boats in 2024, whose capture depth "did not vary much during the year" (Maggs and others 2026). Nothing read sets snapper catch against a wind blowing against the tide either: what there is on wind is about whether boats go out. So all three factors rest on the owner's judgement, their confidence is low, and the species file says so in each `judgement`.
 
-### The two hourly factors
+### The three hourly factors
 
 They are in the species file with the others, marked `hourly = true`, each with a `basis` and a `judgement`.
 
 | Factor | Reads | Value | Where it counts |
 |---|---|---|---|
 | Tidal movement (`tide`) | the hour's current at the square's nearest wet point of the tide model, as a share of that point's usual peak | 0.3 at no current, 0.5 at a quarter of the usual peak, 1 from half of it | in full where the usual peak is 0.2 m/s or more, not at all below 0.1 m/s, a straight line between; nowhere further than 300 m from a wet point of the model |
+| Wind against tide (`wind_tide`) | the forecast wind at the model cell nearest that point, and the hour's net flow there | see [below](#wind-against-tide): 1 unless there is enough wind, against the tide, with the tide running; 0.5 at the lowest | where the tide factor counts, and by the same share |
 | Water temperature (`temperature`) | the day's sea surface temperature from the forecast, one figure for the whole map | see below | wherever the season's depth curve scores a square higher than the winter curve does |
 
 The quarter is the owner's rule and the half is the share at which the panel calls the tide running (`config.TIDE_RUN`). The 0.1 and 0.2 m/s are from the approved plan. The values 0.3 and 0.5, the straight line and the 300 m were chosen here and are marked so in the file.
 
 The hour's current is the average over the moments `tiderun.py` uses, so the hour that holds the turn of the tide comes out slack here as it does in the panel.
+
+### Wind against tide
+
+That it counts is the owner's decision of 3 December 2026. Everything about how was chosen here, is marked so in the species file, and is on trial. The approved plan asked for "a factor that falls when the wind is at or over a threshold and opposes a running current", starting from the comfort rating's 12 knots.
+
+Three things are looked up for a tide point and an hour, each from 0 to 1:
+
+| | Reads | 0 | 1 | Where the figures come from |
+|---|---|---|---|---|
+| Enough wind | the forecast wind's speed | 10 kn or less | 12 kn or more | 12 kn is `config.MODIFIERS["ebb_wind_kn"]`, as the plan says. The 10 was chosen here, so that a tenth of a knot does not switch a class on and off |
+| Against the tide | how far the wind is from dead against the water: 0° is a wind from exactly where the water is going | 90° or more (square across, or with it) | 60° or less, either side | Chosen here, and wide on purpose (below) |
+| The tide running | the hour's net flow as a share of the point's usual peak | a quarter or less | a half or more | `config.TIDE_RUN`: the owner's quarter for slack, and the share the panel calls running |
+
+```
+wind against tide = 1 - (enough wind x against the tide x the tide running) x (1 - 0.5)
+```
+
+Multiplied, because the rule needs all three at once. With all three in full the factor is 0.5, which is what the tide factor gives a square at a quarter of its usual peak: an hour of wind against a running tide is taken to cost as much as an hour of nearly slack water. That is a guess; nothing was fitted. Its weight is 1, like the tide's, and it is multiplied by the same share of the tide's weight at a square (`counts_with = "tide"`), so where the tide is too weak to be rated the wind against it is nothing.
+
+**Why the angle is wide.** The tide's direction is the site's own model's. On MacDonald Bank, the one place it could be set beside a measured current, its bearing was 26° from the measured one, some of which may be the meter's compass, and its turn of the tide was 3 to 30 minutes late ([currents.md](currents.md)). And the wind is one figure for a cell several kilometres across. A narrow angle would claim more than either knows.
+
+**The net flow.** The tide factor uses the average of the hour's speeds. This one needs a direction, so it adds the same moments as arrows (`Tide.day` in `habitat_hours.py`): where the water went on the whole. In the hour that holds the turn of the tide that is almost nothing, so no wind is against it, though the turn itself may be up to half an hour out.
+
+**The wind** is the public forecast's field, the 48 model cells that the wind on the map is drawn from (`wind.json`, [data-sources.md](data-sources.md)), never the cluster's 1 km wind: the site does not lean on the cluster. Each tide point takes the nearest cell. The 6,043 points the forecast uses fall in 12 of the cells, and one cell holds 2,507 of them, so the harbour entrance is rated on one or two figures, and some of those are for land. Only those 12 cells are looked at: a gale inland neither counts nor gets in the way.
+
+**When there is no wind to go on.** An hour counts only if every one of those cells has a speed from 0 to 150 kn and a direction. A day with a wind for fewer than half its hours is left out whole: the factor is 1, the day's file and `habitat_hours.json` say `"state": "missing"`, and a tap says so. A day when no cell reaches 10 kn at any hour is `"light"`: 1 everywhere, without being worked out.
+
+**What was read** (5 December 2026), by searching the full text for wind and reading the pages found. None of it is about catch with the wind against the tide:
+
+- Bian and Hartill (2015), boats returning to ramps from Northland to the Bay of Plenty: fewer on windier days, with wind and tide as separate terms of the model and nothing setting one against the other.
+- Hartill, Vaughan and Rush (2011), the west coast: wind direction and strength decide whether people go fishing.
+- The 2022 plenary chapter: wind speed and tidal state were offered to models of snapper landed per hour; no effect is given where that was read.
+- Maggs and others (2026): observers on charter boats wrote down the wind, and the report does not set the catch against it.
+
+One report was wanted and could not be read: a Queensland report on standardising rocky reef catch rates, which a search summary says allows for wind speed and direction in snapper catch rates (`era.dpi.qld.gov.au/id/eprint/7486/1/Rocky%20reef%20catch%20rates%202020.pdf`). The site answered with a bot check, which was not worked around. Nothing from it is in the species file.
+
+**What it did on the first forecast it was run on** (fetched 5 December 2026; every one of the eight days had enough wind at some hour to count). Set against the same days with the tide alone:
+
+- at the hour it did most, 8,491 of the 20,375 tidal squares were a class or more lower (3 pm on 6 December);
+- over a day, between 1,211 and 57,377 of the 489,000 square-hours were a class or more lower: 0.2% to 12%;
+- nothing was raised.
+
+An example from it: at 3 pm on 5 December the forecast had 13 kn from the west-south-west over a flooding tide, and points in the entrance channel scored 0.5. Whether a westerly against the flood at the entrance is what the owner means by wind against tide is theirs to say. Nothing here has been tested against catches.
+
+It leaves out the sea the wind raises: no waves and no swell are in it. Those are in the comfort rating.
 
 ### Temperature without counting the season twice
 
@@ -162,13 +208,13 @@ Both are tied to the version of the tide constants they were made from. **After 
 On the server, `src/breamfish/habitat_hours.py` (standard library only) runs inside `breamfish refresh`, after the currents:
 
 - one file for each local day of the forecast, `habitat_snapper_<date>_<version>.json`, holding the hours, the hourly index at the squares the tide reaches, the day's index at the squares only cold water reaches, and each factor's values;
-- `habitat_hours.json`, written last, naming the days, the season each falls in and the water temperature each was rated on.
+- `habitat_hours.json`, written last, naming the days, the season each falls in, and the water temperature and the wind each was rated on.
 
-A day file is 846 kB (345 kB through gzip) when the water is not cold and 944 kB when it is, and there are eight, so 6.8 to 7.6 MB in all, about what the currents' files beside them come to. The browser fetches one day at a time, and only when the switch is on "With the tide". A day is made once (the tide is predictable) and made again only when its water temperature moves by enough to change how cold it counts, and then from the tide values already in the file. The first run takes about 12 seconds; after that a refresh adds about a third of a second.
+A day file is 846 kB (345 kB through gzip) when the water is not cold and no wind counts, 944 kB when the water is cold, and 1,040 kB (344 to 385 kB through gzip) on a day when the wind counts, and there are eight, so 6.8 to 8.3 MB in all, about what the currents' files beside them come to. The browser fetches one day at a time, and only when the switch is on "Catch forecast". A day's tide is predictable, so it is made once. It is made again when its water temperature moves by enough to change how cold it counts, or when its wind goes light or is lost, and then from the tide values already in the file. A day whose wind counts is worked out afresh whenever the forecast wind at the 12 cells changes, because the tide's direction is not kept: about 1.6 seconds a day. So the first run takes about 13 seconds, a refresh with nothing changed adds about 0.4 of a second, and a refresh after the wind forecast has moved for the whole week takes about 13 seconds again.
 
 The browser does no arithmetic. It lays the hour's stored values over the season's grid and paints them with the season's class boundaries. If `habitat_hours.json` or a day's file is missing, old, or made for another version of the committed grids, the map shows the season's index and says so.
 
-The day file names its factors and how each is laid out (by tide point, or one set of values for the day), and the tap panel draws a bar for each factor the manifest lists. Wind against tide can be added as one more factor without changing either.
+The day file names its factors and how each is laid out (by tide point, or one set of values for the day), and the tap panel draws a bar for each factor the manifest lists. Wind against tide was added as one more factor by tide point without changing either.
 
 ## Where it is not shown, and reach
 
@@ -223,8 +269,8 @@ It keeps the raw answers under `data/habitat/raw/` (not committed) and needs the
 
 ## Where the code is
 
-- `src/breamfish/habitat.py`: the formula. Curves, the geometric mean, the classes, AUC, and the hourly index (`hourly_index`, `held_back`). The only place an index is worked out. Standard library only, so the server can run it.
-- `src/breamfish/habitat_hours.py`: the hourly index on the server. It reads the rows the build left, predicts the tide at their points, and publishes a file a day.
+- `src/breamfish/habitat.py`: the formula. Curves, the geometric mean, the classes, AUC, and the hourly index (`hourly_index`, `held_back`, `wind_against`). The only place an index is worked out. Standard library only, so the server can run it.
+- `src/breamfish/habitat_hours.py`: the hourly index on the server. It reads the rows the build left, predicts the tide at their points, sets the forecast wind against it, and publishes a file a day.
 - `src/breamfish/grids.py`, `src/breamfish/nztm.py`: reading the byte grids and projecting points, again without numpy.
 - `scripts/build_habitat.py`: the hand-run build.
 - `web/src/habitat.ts`: reads and paints the grids, and lays an hour's values over the season's. It works out nothing: a class is read from the stored index and the stored boundaries.
@@ -242,7 +288,7 @@ It keeps the raw answers under `data/habitat/raw/` (not committed) and needs the
 Of the catch forecast, as well:
 
 - It ranks squares and hours. It does not say how much likelier a catch is in one class than in the next: nothing has been fitted to catches.
-- Both of its factors are rules of thumb from fishing here. No study that could be read measures either. Of the two that bear on the temperature rule, one leans its way by season and one cuts against it. No record of catches has tested them.
+- All three of its factors are rules of thumb from fishing here. No study that could be read measures any of them. Of the two that bear on the temperature rule, one leans its way by season and one cuts against it. No record of catches has tested them.
 - It can only lower a square. An hour with the tide running and the water warm shows the season's map unchanged.
 - The tide counts at 20,375 of the 100 m squares, in full at 6,218: the harbour, its entrance and round the heads. Most of the open bay has too little tide to count, and 11,632 rated squares are further than 300 m from any wet point of the tide model.
 - The water temperature is one forecast figure for the surface of the open bay. It does not know that the harbour's shallows cool faster and further than the bay.
