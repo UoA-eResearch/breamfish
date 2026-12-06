@@ -2,24 +2,229 @@
 <html lang="en-NZ" class="doc">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>How the snapper habitat map is worked out: Bream Bay Fishing</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>How it works: Bream Bay Fishing</title>
     <meta
       name="description"
-      content="What the snapper habitat map of Bream Bay is built from, the studies each part leans on, how it tests against real records, and what it cannot tell you."
+      content="How Bream Bay Fishing rates the conditions and draws its maps: the snapper habitat index and catch forecast, the seabed, the wind, the tidal current and the boats, with the studies each leans on, how they are tested, what they cannot tell you, and where the data comes from."
     />
     <meta name="theme-color" content="#0f5e6e" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
   </head>
   <body>
     <main class="doc-page">
-      <p class="doc-back"><a href="/">Back to the map</a></p>
-      <h1>How the snapper habitat map is worked out</h1>
-      <div id="methods"><p>Loading.</p></div>
+      <p class="doc-back"><a href="/">‹ Back to the map</a></p>
+      <h1>How it works</h1>
+      <nav class="doc-toc" aria-label="On this page">
+        <a href="#ratings">Ratings</a>
+        <a href="#snapper">Snapper</a>
+        <a href="#hourly">Catch forecast</a>
+        <a href="#seabed">Seabed</a>
+        <a href="#wind">Wind</a>
+        <a href="#currents">Tidal current</a>
+        <a href="#boats">Boats</a>
+        <a href="#photo">Aerial photo</a>
+        <a href="#limits">Limits</a>
+        <a href="#sources">Sources</a>
+      </nav>
+
+      <section id="ratings">
+        <h2>The comfort ratings</h2>
+        <p>
+          Each hour is rated from the forecast wind, gusts and wave height. The worst of the three sets the rating.
+          These limits are sensible defaults for small craft, not safety advice, and you know your own boat and
+          ability better than a website does.
+        </p>
+        <div id="thresholds" class="doc-table"></div>
+        <ul>
+          <li>Heavy rain lowers the rating one step.</li>
+          <li>For kayaks, a moderate wind blowing off the land lowers it one step.</li>
+          <li>For shore fishing, a strong wind blowing onto the shore lowers it one step.</li>
+          <li>At the harbour entrance, wind or waves running against a strong outgoing tide lower it one step.</li>
+        </ul>
+        <h3>The run of the tide</h3>
+        <p>
+          <strong>On trial.</strong> For each area the panel gives the current the tide makes at one named place,
+          predicted from our own model of the harbour and the bay. <span id="tide-run-rule"></span>
+        </p>
+        <p>
+          The hours named beside each day are the longest run of daylight hours that are rated good, or failing that
+          fair, with the tide not slack. It is the tide alone, with no wind or waves, and it is not for navigation.
+          <a href="#currents">How the current is worked out</a>.
+        </p>
+      </section>
+
+      <section id="snapper">
+        <h2>The snapper habitat index</h2>
+        <div id="methods"><p>Loading.</p></div>
+      </section>
       <section id="hourly"></section>
+
+      <section id="seabed">
+        <h2>The seabed</h2>
+        <p>
+          Depths are in metres below chart datum at Marsden Point, which is close to the lowest tide. Add the tide
+          height to get the depth at any moment. The map joins several sources, best first, and the
+          <em>Certainty</em> view shows which one each spot rests on:
+        </p>
+        <ul id="seabed-sources"></ul>
+        <p>
+          Slope and roughness are shown only where a survey measured the seabed closely enough. Bottom type comes
+          from seabed notes and rock on the charts and from a coastal habitat map drawn at a coarse scale; over most
+          of the open bay that map says only "soft sediment", without telling sand from mud. Zoomed in, depth is
+          drawn on 20 m squares where a survey measured it that finely, and elsewhere between the chart's own
+          soundings and contours; slope, roughness and the snapper map are worked out on 100 m squares. A reef or
+          hole smaller than that can be missed.
+        </p>
+        <h3>Seabed relief</h3>
+        <p>
+          Where the depth was measured, by LiDAR or by multibeam sonar, the water is shaded as if lit from the
+          north-west, so reefs, channels and sand banks show as shapes. Heights are much exaggerated, because the
+          bay is very flat. Water with only charted depths is left unshaded: between soundings the shape of the
+          bottom is not known, and unshaded does not mean flat.
+        </p>
+        <h3>Rough ground</h3>
+        <p>
+          <em>Rough</em> shows how uneven the bottom is over 10 m, in the roughest patches of each 100 m square,
+          where the LiDAR reaches. It is a hint of reef, not a bottom type, and the snapper map does not use it.
+          <span id="rough-reading"></span>
+        </p>
+      </section>
+
+      <section id="wind">
+        <h2>The wind</h2>
+        <p>
+          The streaks moving over the map are the forecast wind for the hour chosen in the panel: faster, longer
+          and heavier is stronger. The public forecast works in squares several kilometres across, so the streaks
+          show the broad flow over the bay and not the shelter close under a headland or the hills.
+        </p>
+        <p>
+          <strong>On trial.</strong> Where it has the hour, the map draws our own forecast instead, worked out in
+          1 km squares on our own computer. Against one week of wind measured around the harbour it was no better
+          than the public forecast, and a little too light; hills narrower than a few kilometres are still too
+          small for it. Add <code>?fine=0</code> to the address to hide it in your browser, and
+          <code>?fine=1</code> to show it again.
+        </p>
+      </section>
+
+      <section id="currents"></section>
       <section id="boats"></section>
       <section id="planet-boats"></section>
-      <section id="currents"></section>
+
+      <section id="photo">
+        <h2>The aerial photo</h2>
+        <p>
+          <strong>On trial.</strong> LINZ's photographs of the shore, the harbour and the islands, taken from a
+          plane between November 2023 and March 2025, at about 1 m to a pixel. It is no one day, the tide in it is
+          not known, sandbanks and channels move, and the middle of the bay was not flown. While it is on it covers
+          the colouring of the water. It is offered only where this site has a copy of it.
+        </p>
+      </section>
+
+      <section id="limits">
+        <h2>Limits you should know</h2>
+        <ul>
+          <li>The weather forecast is on a grid of about 9 km. It cannot see local effects around headlands.</li>
+          <li>
+            Wave height is the open-bay value. Sheltered water such as Urquharts Bay is usually calmer, and the
+            harbour entrance can be much rougher on an outgoing tide.
+          </li>
+          <li>The tide curve is drawn between the predicted high and low waters at Marsden Point.</li>
+          <li>Moon phase and barometric pressure are left out on purpose: published tests do not support them.</li>
+          <li>Nothing on this site is for navigation.</li>
+        </ul>
+      </section>
+
+      <section id="sources">
+        <h2>Where the data comes from</h2>
+        <ul class="doc-sources">
+          <li>
+            Wind, rain and waves:
+            <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0), from the
+            ECMWF and Météo-France models.
+          </li>
+          <li>
+            Tides:
+            <a href="https://www.linz.govt.nz/products-services/tides-and-tidal-streams/tide-predictions" target="_blank" rel="noopener"
+              >Toitū Te Whenua LINZ tide predictions</a
+            >
+            for Marsden Point (CC BY 4.0).
+          </li>
+          <li>
+            Depth near the coast:
+            <a href="https://registry.opendata.aws/nz-coastal/" target="_blank" rel="noopener">LINZ coastal LiDAR</a>,
+            Whangārei to Bream Bay and Mangawhai to Snells, flown in March 2025 (CC BY 4.0, Toitū Te Whenua LINZ).
+          </li>
+          <li>
+            Depth across the middle of the bay:
+            <a href="https://data.linz.govt.nz/layer/116628" target="_blank" rel="noopener"
+              >LINZ Shipping Lane 1 multibeam depth model</a
+            >, surveyed 1999 to 2004 (CC BY 4.0, Toitū Te Whenua LINZ).
+          </li>
+          <li>
+            Depth elsewhere, charted rock and seabed notes:
+            <a href="https://data.linz.govt.nz/layer/50866" target="_blank" rel="noopener">LINZ nautical chart data</a>,
+            soundings and related layers (CC BY 4.0, Toitū Te Whenua LINZ). Not to be used for navigation.
+          </li>
+          <li>
+            Bottom type: Kerr, V.C. 2010,
+            <a
+              href="https://www.doc.govt.nz/documents/conservation/marine-and-coastal/northland-marine-habitat-map-report-1.pdf"
+              target="_blank"
+              rel="noopener"
+              >Marine Habitat Map of Northland</a
+            >, Department of Conservation.
+          </li>
+          <li>Marine reserve boundary: Department of Conservation (CC BY 4.0). Indicative only.</li>
+          <li>
+            Tidal current: predicted from our own run of the SCHISM model, driven by the
+            <a href="https://doi.org/10.17882/79489" target="_blank" rel="noopener">EOT20 ocean tide model</a>,
+            Hart-Davis and others 2021 (CC BY 4.0). Not to be used for navigation.
+          </li>
+          <li>
+            Boats seen from space: contains modified Copernicus Sentinel data 2017–2026, from the
+            <a href="https://registry.opendata.aws/sentinel-2-l2a-cogs/" target="_blank" rel="noopener"
+              >Sentinel-2 archive on AWS</a
+            >, labelled with the open-weights Qwen3-VL model on our own computer.
+          </li>
+          <li>
+            Boats in 3 m pictures, when that layer is offered: counted from PlanetScope pictures, Imagery ©
+            <a href="https://www.planet.com" target="_blank" rel="noopener">Planet Labs</a>, with the years of the
+            pictures beside the layer. Planet Team (2026). Planet Application Program Interface: In Space for Life on
+            Earth. San Francisco, CA.
+            <a href="https://api.planet.com" target="_blank" rel="noopener">https://api.planet.com</a>. Used under
+            Planet's Education and Research Program. No picture and no boat's position is published.
+          </li>
+          <li>
+            Aerial photo: Northland 0.3m Rural Aerial Photos (2023-2025).
+            <a
+              href="https://www.linz.govt.nz/products-services/data/licensing-and-using-data/attributing-elevation-or-aerial-imagery-data"
+              target="_blank"
+              rel="noopener"
+              >Sourced from the LINZ Data Service</a
+            >
+            and licensed by National Institute of Water and Atmospheric Research for re-use under the Creative
+            Commons Attribution 4.0 International licence.
+          </li>
+          <li>
+            Map and boat ramps: ©
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>
+            (ODbL), tiles by <a href="https://protomaps.com" target="_blank" rel="noopener">Protomaps</a>.
+          </li>
+          <li>
+            Snapper records the habitat map is tested against:
+            <a href="https://obis.org/" target="_blank" rel="noopener">OBIS</a>, from the Ministry for Primary
+            Industries tag database and NIWA research trawl records (CC BY 4.0), and
+            <a href="https://www.inaturalist.org/" target="_blank" rel="noopener">iNaturalist</a> observations whose
+            observers chose CC0 or CC BY. The studies the habitat index is built from are listed with
+            <a href="#snapper">the index</a>.
+          </li>
+          <li>Sunrise and sunset are calculated for the middle of the bay.</li>
+        </ul>
+      </section>
+
       <p class="smallprint">
         Not for navigation. The map sets no cookies and loads nothing from other websites. Source:
         <a href="https://github.com/UoA-eResearch/breamfish" target="_blank" rel="noopener"

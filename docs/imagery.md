@@ -1,10 +1,14 @@
 # The satellite picture and the aerial photo
 
-The map has one switch, Photo, with two photographs behind it: a satellite picture of one day, described first, and an [aerial photo](#the-aerial-photo) flown from a plane, ten times as sharp, described after it. Both are on trial, both are off until asked for, and nothing is worked out from either.
+The map has one photograph: the [aerial photo](#the-aerial-photo), flown from a plane, under "Also show" in the layer picker. It is on trial, off until asked for, and nothing is worked out from it.
+
+Until 6 December 2026 there was a second, a satellite picture of one day, chosen from the same switch. The owner retired it from the map that day: the two showed the same things, and the aerial photo is about three times as sharp and looks better. How it was made is kept below, with how to bring it back.
 
 ## The satellite picture
 
-On trial. The map can show a photograph of the bay taken from space, as its own layer, off until asked for. It is one moment: Sunday 11 January 2026 at 11:52 in the morning, New Zealand time, a clear day, on a rising tide a little past half way (LINZ predicted low water of 0.9 m at 08:16 and high water of 2.5 m at 14:32 at Marsden Point). It is there because sandbanks, channels and weed beds show through shallow water, and the depth colours do not show them.
+**Retired from the map on 6 December 2026.** `web/public/tiles/imagery.pmtiles` (6.6 MB), `web/public/imagery/manifest.json`, `ImageryManifest` in `web/src/data.ts` and the map's code for it were removed; `scripts/build_imagery.py` and `scripts/imagery/` stay, and the aerial build uses `tiles.py` and `tone.py` from there. To bring it back: run the build as below, which writes the archive and its manifest again, then restore the type and the map's choice from the commit before the retirement (`git log -- web/public/tiles/imagery.pmtiles`), and the test `test_the_committed_archive_is_the_one_the_manifest_describes` in `tests/test_imagery.py` checks the two match again. What follows describes it as it was.
+
+On trial. The map could show a photograph of the bay taken from space, as its own layer, off until asked for. It is one moment: Sunday 11 January 2026 at 11:52 in the morning, New Zealand time, a clear day, on a rising tide a little past half way (LINZ predicted low water of 0.9 m at 08:16 and high water of 2.5 m at 14:32 at Marsden Point). It is there because sandbanks, channels and weed beds show through shallow water, and the depth colours do not show them.
 
 It is a picture, not a measurement. Nothing on the site is worked out from it: not the depth, the bottom type or the habitat index.
 
@@ -59,7 +63,7 @@ The step-finding numbers in `mosaic.py` were set on one pass. Another day's pass
 
 ## The aerial photo
 
-On trial. The second choice under the Photo switch is a photograph taken from a plane: LINZ's aerial survey of Northland, flown between November 2023 and March 2025 at 0.3 m to a pixel. A boat ramp, a reef edge at low water and the line where sand meets weed can be told apart in it, which the satellite's 3 m pixels do not allow. It is not one day: it is many flights over two summers, joined by the people who made it.
+On trial. The *Aerial photo* switch, under "Also show" in the layer picker, shows a photograph taken from a plane: LINZ's aerial survey of Northland, flown between November 2023 and March 2025 at 0.3 m to a pixel. A boat ramp, a reef edge at low water and the line where sand meets weed can be told apart in it, which the satellite's 3 m pixels do not allow. It is not one day: it is many flights over two summers, joined by the people who made it.
 
 It is a picture, not a measurement. Nothing on the site is worked out from it.
 
@@ -110,7 +114,7 @@ The archive is too large to commit, so it does not come with the site's code.
 2. **Fetched by the web server.** `breamfish aerial` (`src/breamfish/aerial.py`, standard library only) runs once a day. It reads the manifest from the address in `BREAMFISH_AERIAL_URL`, and fetches the archive only when the server does not already hold that file, whole and with the right SHA-256. It checks the length, the SHA-256 and that the file is a PMTiles archive before it puts it in place, writes the manifest the page reads last, and keeps the archive before this one. Anything wrong (no answer, a wrong hash, a short file, a manifest that does not hold together, a disk too full) leaves what was there.
 3. **Served by this site.** nginx serves the archive from `/aerial/` with ranged requests, and the page reads `/data/aerial.json` to learn its name. The browser calls nobody else.
 
-With no address the command does nothing, `aerial.json` does not exist, and the Photo switch shows the satellite picture alone. The same is true while the cluster is down or before the first fetch: the site never depends on it. `status.json` lists the archive as `cluster_aerial`, optional.
+With no address the command does nothing, `aerial.json` does not exist, and the map offers no photo. The same is true while the cluster is down or before the first fetch: the site never depends on it. `status.json` lists the archive as `cluster_aerial`, optional.
 
 ### What it cannot tell you
 

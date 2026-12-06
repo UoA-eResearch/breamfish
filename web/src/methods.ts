@@ -1,4 +1,6 @@
-// The methods page: what the habitat index is built from, the evidence each
+// The How it works page. The comfort ratings' limits come from /data/conditions.json
+// and the depth sources from the seabed manifest; the rest of this comment is the habitat
+// index. What it is built from, the evidence each
 // part leans on, how it tests against real records, and its limits. Every
 // number and every sentence about the index comes from /habitat/manifest.json,
 // which scripts/build_habitat.py writes from the species file; this page lays
@@ -9,7 +11,8 @@
 // server has published (/data/habitat_hours.json).
 
 import "./style.css";
-import { loadJson, type BoatsManifest, type CurrentsIndex, type Curve, type HabitatFactor, type HabitatHours, type HabitatManifest, type HourlyCurve, type HourlyFactor, type PlanetBoats, type Season, type Status, type ValidationGroup } from "./data";
+import { STYLES } from "./comfort";
+import { loadJson, type BoatsManifest, type Conditions, type CurrentsIndex, type Curve, type HabitatFactor, type HabitatHours, type HabitatManifest, type HourlyCurve, type HourlyFactor, type PlanetBoats, type Season, type SeabedManifest, type Status, type ValidationGroup } from "./data";
 import { fmtDay } from "./time";
 import { PLANET_BOATS_SOURCE, PLANET_BOATS_URL, describeMethod, usable } from "./planetboats";
 
@@ -19,6 +22,17 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, ...children: Child[])
   const node = document.createElement(tag);
   node.append(...children);
   return node;
+}
+
+/**
+ * The page fills in as each file arrives, which moves what is below. Until the reader
+ * scrolls, keep the section the address named in view.
+ */
+let readerMoved = false;
+for (const event of ["wheel", "touchstart", "keydown"]) window.addEventListener(event, () => (readerMoved = true), { once: true, passive: true });
+function settle(): void {
+  if (readerMoved || !window.location.hash) return;
+  document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
 }
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
@@ -277,7 +291,7 @@ function render(manifest: HabitatManifest): Node[] {
 
   out.push(el("h2", "What it cannot tell you"), el("ul", ...manifest.limits.map((text) => el("li", text))));
 
-  out.push(el("h2", "Sources"));
+  out.push(el("h2", "The studies it is built from"));
   const sources = el("ul");
   sources.className = "doc-sources";
   for (const ref of Object.values(manifest.references).sort((a, b) => a.citation.localeCompare(b.citation))) {
@@ -296,11 +310,12 @@ const hourlyTarget = document.getElementById("hourly");
 loadJson<HabitatManifest>("/habitat/manifest.json")
   .then(async (manifest) => {
     target.replaceChildren(...render(manifest));
+    settle();
     if (!hourlyTarget || !manifest.hourly) return;
     // The days are the server's; the page says how the index is made with or without them.
     const hours = await loadJson<HabitatHours>("/data/habitat_hours.json").catch(() => null);
     hourlyTarget.replaceChildren(...renderHourly(manifest, hours));
-    if (window.location.hash === "#hourly") hourlyTarget.scrollIntoView();
+    settle();
   })
   .catch((error) => {
     console.error(error);
@@ -345,7 +360,7 @@ if (boatsTarget) {
   loadJson<BoatsManifest>("/boats/manifest.json")
     .then((manifest) => {
       boatsTarget.replaceChildren(...renderBoats(manifest));
-      if (window.location.hash === "#boats") boatsTarget.scrollIntoView();
+      settle();
     })
     .catch((error) => console.error(error));
 }
@@ -358,7 +373,7 @@ if (planetTarget) {
     .then((doc) => {
       if (!usable(doc)) return;
       planetTarget.replaceChildren(...describeMethod(doc));
-      if (window.location.hash === "#planet-boats") planetTarget.scrollIntoView();
+      settle();
     })
     .catch((error) => console.error(error));
 }
@@ -443,7 +458,47 @@ if (currentsTarget) {
   loadJson<CurrentsIndex>("/data/currents.json")
     .then((index) => {
       currentsTarget.replaceChildren(...renderCurrents(index));
-      if (window.location.hash === "#currents") currentsTarget.scrollIntoView();
+      settle();
     })
     .catch((error) => console.error(error));
 }
+
+/** The comfort ratings' limits, as the pipeline published them: nothing is written here. */
+loadJson<Conditions>("/data/conditions.json")
+  .then((conditions) => {
+    const styles = conditions.thresholds.styles;
+    if (!styles) return;
+    const limits = (l: { wind_kn: number; gust_kn: number; wave_m: number }): string => `wind ${l.wind_kn} kn, gusts ${l.gust_kn} kn, waves ${l.wave_m} m`;
+    const rows = STYLES.filter((s) => styles[s.id]).map((s) => [s.label, limits(styles[s.id]!.good), limits(styles[s.id]!.fair)]);
+    document.getElementById("thresholds")?.replaceChildren(table(["", "Good, up to", "Fair, up to"], rows).firstChild!);
+    const rule = conditions.thresholds.tide_run;
+    const pct = (share: number): string => `${Math.round(share * 100)}%`;
+    const said = document.getElementById("tide-run-rule");
+    if (rule && said) {
+      said.textContent =
+        `An hour is slack when the current, averaged over the hour, is under ${pct(rule.slack_share)} of what that place ` +
+        `usually reaches at its fastest, and running from ${pct(rule.running_share)}. Where the usual fastest is under ` +
+        `${rule.min_peak_kn} knots the tide is not rated: there the wind moves the water more than the tide does.`;
+    }
+    settle();
+  })
+  .catch((error) => console.error(error));
+
+/** The depth sources, with how much of the water each covers, and how to read rough ground. */
+loadJson<SeabedManifest>("/seabed/manifest.json")
+  .then((manifest) => {
+    const sources = manifest.layers.depth_source.classes.filter((c) => (c.cells ?? 0) > 0);
+    const sea = sources.reduce((sum, c) => sum + (c.cells ?? 0), 0);
+    document.getElementById("seabed-sources")?.replaceChildren(
+      ...sources.map((c) => {
+        const part = (100 * (c.cells ?? 0)) / sea;
+        const quality = manifest.quality[c.quality ?? 0];
+        return el("li", el("strong", c.label), `, ${part < 1 ? "under 1" : part.toFixed(0)}% of the water. ${quality.label}: ${(quality.detail ?? "").replace(/\.$/, "")}.`);
+      }),
+    );
+    const reading = manifest.layers.fine_roughness?.reading;
+    const rough = document.getElementById("rough-reading");
+    if (reading && rough) rough.textContent = reading;
+    settle();
+  })
+  .catch((error) => console.error(error));
