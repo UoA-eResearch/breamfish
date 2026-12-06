@@ -82,7 +82,7 @@ Shown on the map as its own layer, "Boats in 3 m pictures (on trial)", only whil
 
 | Source | Used for | Access | Licence and attribution |
 |---|---|---|---|
-| [PlanetScope](https://www.planet.com) surface reflectance, 3 m, eight bands: a few clear passes a month over 174.42° to 174.64° east, 36.00° to 35.80° south | Counting boats at rest and under way, by 1 km square and stage of the tide | Ordered, fetched and counted on the vhpc cluster by `scripts/planet_monthly.py` (needs `PL_API_KEY` there). The pictures stay in the cluster's private storage. The cluster publishes the count, and the server fetches it from the address in `BREAMFISH_PLANET_BOATS_URL` a few times a day | Planet Education and Research Program, non-commercial. Credit on the map while the layer is on: "Boat counts made from imagery © 2025–2026 Planet Labs", with the years of the pictures. Cited on the methods page and in About: "Planet Team (20xx). Planet Application Program Interface: In Space for Life on Earth. San Francisco, CA. https://api.planet.com." |
+| [PlanetScope](https://www.planet.com) surface reflectance, 3 m, eight bands: a few clear passes a month over 174.42° to 174.64° east, 36.00° to 35.80° south | Counting boats at rest and under way, by 1 km square and stage of the tide | Ordered, fetched and counted on the vhpc cluster by `scripts/planet_monthly.py` (needs `PL_API_KEY` there). The pictures stay in the cluster's private storage. The cluster publishes the count, and the server fetches it from the address in `BREAMFISH_PLANET_BOATS_URL` a few times a day | Planet Education and Research Program, non-commercial. Credit on the map while the layer is on: "Boat counts made from imagery © 2025–2026 Planet Labs", with the years of the pictures. Cited in the sources on the How it works page (`methods.html#sources`): "Planet Team (20xx). Planet Application Program Interface: In Space for Life on Earth. San Francisco, CA. https://api.planet.com." |
 | [LINZ tide predictions](https://www.linz.govt.nz/products-services/tides-and-tidal-streams/tide-predictions) for Marsden Point | The stage of the tide at each pass | The same yearly files the forecast uses, fetched by the job | CC BY 4.0, Land Information New Zealand |
 
 Things to know about it:
@@ -92,9 +92,9 @@ Things to know about it:
 - **Orders use the owner's quota.** The job may place them by itself only on the cluster's schedule and under 2,400 km² a month (the owner's decision, 3 December 2026). Anywhere else an order needs asking first, with its cost.
 - **It is where boats were, not where fish are**, and it is never called fishing spots.
 
-## On trial: the satellite picture
+## Retired: the satellite picture
 
-Shown on the map as its own layer, off until asked for, labelled as on trial. How it is made and what it cannot tell you: [imagery.md](imagery.md).
+Shown on the map from 3 to 6 December 2026, then retired in favour of the aerial photo, which shows the same things more sharply. Nothing of it is published now. How it was made, and how to bring it back: [imagery.md](imagery.md).
 
 | Source | Used for | Access | Licence and attribution |
 |---|---|---|---|
@@ -102,23 +102,23 @@ Shown on the map as its own layer, off until asked for, labelled as on trial. Ho
 
 Things to know about it:
 
-- **Only what is made from the pictures is here.** `web/public/tiles/imagery.pmtiles` (6.6 MB) and its manifest are committed; Planet's files are not, and must not be.
+- **Only what is made from the pictures was published.** `web/public/tiles/imagery.pmtiles` (6.6 MB) and its manifest were committed until the picture was retired; Planet's files never were, and must not be.
 - **The credit's wording and what may be published are the owner's reading of the plan's own terms** (3 December 2026), which are behind a login: publication here is of the kind they allow, and section 5 gives the two lines above. [imagery.md](imagery.md) has it in full.
 - **The site does not depend on Planet.** The tiles are static files on this site. The browser never calls Planet.
 - **Nothing is worked out from the picture.** It is shown, and that is all.
 
 ## On trial: the aerial photo
 
-The second choice under the map's Photo switch, shown only when the server has its archive. How it is made, how it reaches the map and what it cannot tell you: [imagery.md](imagery.md#the-aerial-photo).
+The map's *Aerial photo* switch, under "Also show", offered only when the server has its archive. How it is made, how it reaches the map and what it cannot tell you: [imagery.md](imagery.md#the-aerial-photo).
 
 | Source | Used for | Access | Licence and attribution |
 |---|---|---|---|
-| [Northland 0.3m Rural Aerial Photos (2023-2025)](https://nz-imagery.s3-ap-southeast-2.amazonaws.com/northland/northland_2023-2024_0.3m/rgb/2193/collection.json), in [LINZ's public imagery catalogue](https://registry.opendata.aws/nz-imagery/): the 109 sheets of 1,904 that touch the site's frame, flown between November 2023 and March 2025 | A photograph of the shore, the harbour and the islands, as map tiles at about 1 m to a pixel | Read once by `scripts/build_aerial.py` from the public files on AWS, no key. The archive of tiles (134.9 MB) is not committed: it is published from the cluster and fetched by the server with `breamfish aerial` | CC BY 4.0, as the catalogue says (read 4 December 2026). Hosted and processed by LINZ, made by Landpro, licensed by the National Institute of Water and Atmospheric Research. Credit on the map while the layer is on, in LINZ's [own wording](https://www.linz.govt.nz/products-services/data/licensing-and-using-data/attributing-elevation-or-aerial-imagery-data) for a web application and linked to that page: "Sourced from LINZ. CC BY 4.0". The long form, with the licensor, is in About |
+| [Northland 0.3m Rural Aerial Photos (2023-2025)](https://nz-imagery.s3-ap-southeast-2.amazonaws.com/northland/northland_2023-2024_0.3m/rgb/2193/collection.json), in [LINZ's public imagery catalogue](https://registry.opendata.aws/nz-imagery/): the 109 sheets of 1,904 that touch the site's frame, flown between November 2023 and March 2025 | A photograph of the shore, the harbour and the islands, as map tiles at about 1 m to a pixel | Read once by `scripts/build_aerial.py` from the public files on AWS, no key. The archive of tiles (134.9 MB) is not committed: it is published from the cluster and fetched by the server with `breamfish aerial` | CC BY 4.0, as the catalogue says (read 4 December 2026). Hosted and processed by LINZ, made by Landpro, licensed by the National Institute of Water and Atmospheric Research. Credit on the map while the layer is on, in LINZ's [own wording](https://www.linz.govt.nz/products-services/data/licensing-and-using-data/attributing-elevation-or-aerial-imagery-data) for a web application and linked to that page: "Sourced from LINZ. CC BY 4.0". The long form, with the licensor, is in the sources on the How it works page |
 
 Things to know about it:
 
 - **The licence and the credit were read from the source**, not remembered: the licence and the licensor from the survey's own catalogue entry, the wording from LINZ's attribution page, which names the same licensor for this survey. The build stops if the catalogue ever says otherwise.
-- **The site does not depend on LINZ, AWS or the cluster for it.** The tiles are one file on this site's own server. If it is not there, the Photo switch offers the satellite picture alone.
+- **The site does not depend on LINZ, AWS or the cluster for it.** The tiles are one file on this site's own server. If it is not there, the map offers no photo.
 - **It is the only layer that is not in the repository.** Everything else the map draws is committed or published hourly. This one is fetched by the server once a day from an address in `BREAMFISH_AERIAL_URL`, checked against its size and SHA-256, and listed in `status.json` as `cluster_aerial`, optional.
 - **Nothing is worked out from the photo.** It is shown, and that is all.
 

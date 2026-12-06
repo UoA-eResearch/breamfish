@@ -73,6 +73,10 @@ export interface RunChart {
 }
 
 const HEIGHT = 128;
+/** On a phone the charts are shorter, so more of the day fits on the screen. */
+const PHONE_HEIGHT = 96;
+const PHONE = window.matchMedia("(max-width: 859px)");
+const height = (): number => (PHONE.matches ? PHONE_HEIGHT : HEIGHT);
 const FONT = '11px system-ui, -apple-system, "Segoe UI", sans-serif';
 
 export function drawCharts(
@@ -302,11 +306,19 @@ export function drawCharts(
 
   const plots: uPlot[] = [];
   const width = () => Math.max(240, host.clientWidth);
+  // A day forecast to be dry everywhere gets a line, not an empty chart.
+  const dry = day.idx.every((i) => zone.rain_mm[i] === 0);
 
   for (const spec of specs) {
     const figure = document.createElement("figure");
     figure.className = "chart";
     const caption = document.createElement("figcaption");
+    if (dry && spec.title === "Rain") {
+      caption.innerHTML = `<span class="chart-title">Rain</span><span class="chart-unit">none forecast this day</span>`;
+      figure.append(caption);
+      host.append(figure);
+      continue;
+    }
     const key =
       spec.series.length > 1
         ? `<span class="chart-key">${spec.series
@@ -321,7 +333,7 @@ export function drawCharts(
 
     const options: uPlot.Options = {
       width: width(),
-      height: HEIGHT,
+      height: height(),
       padding: [6, 6, 0, 0],
       tzDate: (ts) => uPlot.tzDate(new Date(ts * 1000), TZ),
       legend: { show: false },
@@ -394,7 +406,7 @@ export function drawCharts(
   return {
     resize: () => {
       const w = width();
-      for (const plot of plots) plot.setSize({ width: w, height: HEIGHT });
+      for (const plot of plots) plot.setSize({ width: w, height: height() });
     },
     destroy: () => {
       for (const plot of plots) plot.destroy();

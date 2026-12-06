@@ -192,13 +192,13 @@ a {
 /* #map prefix: these must outrank MapLibre's own stylesheet, which loads later. */
 #map .maplibregl-ctrl-top-left,
 #map .maplibregl-ctrl-top-right {
-  top: 60px;
+  top: calc(60px + env(safe-area-inset-top));
 }
 
 /* Sit just above the bottom sheet; when the sheet is pulled right up, stay
    behind it instead of climbing into the top bar. */
 #map .maplibregl-ctrl-bottom-left {
-  bottom: min(var(--sheet-h), 46dvh);
+  bottom: min(var(--sheet-h), 34dvh);
 }
 
 #map .maplibregl-popup-content {
@@ -218,7 +218,7 @@ a {
   border-bottom-color: var(--surface);
 }
 
-/* Planet's credit, on the map while the satellite picture is. */
+/* A credit the source asks for, on the map while its layer shows: Planet's, LINZ's. */
 #map .map-credit {
   padding: 2px 8px;
   border: 1px solid var(--border);
@@ -238,10 +238,10 @@ a {
   text-decoration: underline;
 }
 
-/* The seabed layer picker: a map control under the zoom buttons. */
+/* The layer picker. On a wide screen, a box under the zoom buttons. */
 #map .layers {
   clear: both;
-  max-width: 230px;
+  width: 250px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
@@ -250,33 +250,71 @@ a {
   font-size: 13px;
 }
 
-/* Open, it never runs under the bottom sheet, the attribution or the edge of
-   the screen: it scrolls. */
+/* Open, it never runs under the attribution or the edge of the screen: it scrolls. */
 #map .layers[open] {
-  max-height: calc(100dvh - var(--sheet-h) - 118px);
+  max-height: calc(100dvh - 130px);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
-@media (min-width: 860px) {
-  #map .layers[open] {
-    max-height: calc(100dvh - 130px);
-  }
-}
-
 .layers summary {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   padding: 7px 10px;
+  background: var(--surface);
   color: var(--ink);
+  font-weight: 600;
   white-space: nowrap;
 }
 
-.layers fieldset {
-  margin: 0;
-  padding: 0 10px;
-  border: 0;
+.layers-body {
+  padding: 0 10px 10px;
 }
 
-.layers label {
+/* One group of the picker: a heading, its choices, its key and a line about it. */
+.layers-water,
+.layers-group {
+  margin: 0;
+  padding: 8px 0 0;
+  border: 0;
+  border-top: 1px solid var(--grid);
+}
+
+.layers-water {
+  border-top: 0;
+}
+
+/* A legend sits in its fieldset's border unless it floats. */
+legend.layers-head {
+  float: left;
+  width: 100%;
+}
+
+.layers-head {
+  margin: 0 0 4px;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+/* The four groups of the water, side by side. */
+.layers-water > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 10px;
+  padding: 3px 0;
+}
+
+.layers-water > label[hidden] {
+  display: none;
+}
+
+.layers-group > label {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -294,20 +332,21 @@ a {
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   gap: 2px;
-  margin: 6px 10px 2px;
+  margin: 6px 0 2px;
   padding: 2px;
   border-radius: 8px;
   background: var(--plane);
 }
 
 .layers-seasons button {
-  padding: 4px 0;
+  padding: 5px 0;
   border: 0;
   border-radius: 6px;
   background: none;
   color: var(--ink-2);
   font: inherit;
   font-size: 12px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -323,16 +362,12 @@ a {
   color: var(--brand);
 }
 
-.layers-contours {
-  margin: 4px 10px 0;
-  padding-top: 6px !important;
-  border-top: 1px solid var(--grid);
-}
-
+/* The key: two columns of swatches; a long line takes both. */
 .layers-key {
   display: grid;
-  gap: 3px;
-  margin: 8px 10px 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px 8px;
+  margin: 8px 0 0;
   padding: 0;
   list-style: none;
   font-size: 12px;
@@ -346,6 +381,10 @@ a {
   align-items: start;
 }
 
+.layers-key li.wide {
+  grid-column: 1 / -1;
+}
+
 .layers-key i {
   width: 14px;
   height: 14px;
@@ -354,9 +393,10 @@ a {
   border-radius: 3px;
 }
 
-/* The rule above would otherwise beat the hidden attribute. */
+/* The rules above would otherwise beat the hidden attribute. */
 .layers-key[hidden],
-.layers-seasons[hidden] {
+.layers-seasons[hidden],
+.layers-note[hidden] {
   display: none;
 }
 
@@ -366,10 +406,18 @@ a {
   background: transparent;
 }
 
-/* The wind's key: a line for each strength, longer and heavier as it rises. */
+/* The streaks' key: a line for each strength, longer and heavier as it rises, packed in a row. */
+.layers-key.layers-wind {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
 .layers-wind li {
-  grid-template-columns: 30px 1fr;
+  display: flex;
   align-items: center;
+  gap: 5px;
+  white-space: nowrap;
 }
 
 .layers-wind i {
@@ -379,6 +427,123 @@ a {
   background: var(--ink);
 }
 
+.layers-note {
+  margin: 6px 0 8px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.layers-note .trial {
+  margin-left: 0;
+}
+
+/* On a phone: a button in the corner of the map ... */
+#map .layers-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 190px;
+  height: 40px;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.layers-button .layers-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Three stacked sheets, drawn in CSS. */
+.layers-icon {
+  position: relative;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background:
+    linear-gradient(var(--brand), var(--brand)) 50% 15% / 14px 4px no-repeat,
+    linear-gradient(var(--brand), var(--brand)) 50% 50% / 14px 4px no-repeat,
+    linear-gradient(var(--brand), var(--brand)) 50% 85% / 14px 4px no-repeat;
+  border-radius: 2px;
+}
+
+/* ... that opens the picker as a sheet over the conditions. */
+.layers-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  max-height: 72dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: calc(env(safe-area-inset-bottom) + 48px);
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  font-size: 15px;
+}
+
+.layers-sheet[hidden] {
+  display: none;
+}
+
+.layers-sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 6px 16px;
+  background: var(--surface);
+}
+
+.layers-sheet-head h2 {
+  font-size: 16px;
+}
+
+.layers-close {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.layers-sheet .layers-body {
+  padding: 0 16px 16px;
+}
+
+.layers-sheet .layers-seasons button {
+  padding: 8px 0;
+  font-size: 13px;
+}
+
+.layers-sheet label {
+  padding: 6px 0;
+}
+
+.layers-sheet .layers-water > label {
+  margin-right: 14px;
+}
+
+.layers-sheet .layers-key,
+.layers-sheet .layers-note {
+  font-size: 13px;
+}
+
 /* The moving wind: a canvas over the map's own, under the markers and popups. */
 #map .flow {
   position: absolute;
@@ -386,12 +551,6 @@ a {
   width: 100%;
   height: 100%;
   pointer-events: none;
-}
-
-.layers-note {
-  margin: 8px 10px 9px;
-  font-size: 12px;
-  color: var(--ink-2);
 }
 
 /* What a tap on the water shows. */
@@ -529,7 +688,7 @@ a {
 
 .topbar {
   position: fixed;
-  top: 10px;
+  top: max(10px, env(safe-area-inset-top));
   left: 10px;
   z-index: 3;
   display: flex;
@@ -630,19 +789,33 @@ a {
   }
 }
 
+/* On a phone the panel is a sheet from the bottom: closed, it shows the area, the way of
+   fishing and the rating; pulled up, all of it. main.ts has the same two heights. */
 @media (max-width: 859px) {
+  /* A popup scrolls rather than running off the strip of map a phone has. */
+  #map .maplibregl-popup-content {
+    max-height: 38dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
   .panel {
     left: 0;
     right: 0;
     bottom: 0;
-    height: 46dvh;
+    height: 34dvh;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
     border-radius: 16px 16px 0 0;
     border-bottom: 0;
     transition: height 0.25s ease;
   }
 
   .panel.expanded {
-    height: 88dvh;
+    height: 90dvh;
+  }
+
+  .panel.dragging {
+    transition: none;
   }
 
   .topbar {
@@ -663,6 +836,18 @@ a {
   .freshness-prefix {
     display: none;
   }
+
+}
+
+/* Too narrow for the name: the logo stands for it. */
+@media (max-width: 379px) {
+  .topbar h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -676,9 +861,13 @@ a {
   top: 0;
   z-index: 1;
   width: 100%;
-  padding: 8px 0 2px;
+  padding: 10px 0 8px;
+  margin-bottom: -8px;
   border: 0;
   background: var(--surface);
+  /* Dragged, not scrolled. */
+  touch-action: none;
+  cursor: grab;
 }
 
 .sheet-grip {
@@ -709,6 +898,10 @@ a {
 
 .tabs button,
 .segmented button {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 7px 6px;
   border: 0;
   border-radius: 8px;
@@ -723,6 +916,16 @@ a {
   background: var(--surface);
   color: var(--ink);
   box-shadow: 0 1px 3px rgba(11, 11, 11, 0.18);
+}
+
+/* On a narrow phone, "Harbour entrance" still fits on one line. */
+@media (max-width: 420px) {
+  .tabs button,
+  .segmented button {
+    padding: 7px 1px;
+    font-size: 12px;
+    letter-spacing: -0.01em;
+  }
 }
 
 h2 {
@@ -807,13 +1010,13 @@ h2 {
 }
 
 .note {
-  margin: 0;
-  padding: 8px 10px;
-  border-left: 3px solid var(--brand);
-  background: var(--plane);
-  border-radius: 0 8px 8px 0;
-  font-size: 13px;
+  margin: -4px 0 0;
+  font-size: 12px;
   color: var(--ink-2);
+}
+
+.note a {
+  white-space: nowrap;
 }
 
 /* ------------------------------------------------------------- week grid */
@@ -1240,6 +1443,31 @@ html.doc body {
 
 .doc-back {
   font-size: 14px;
+}
+
+/* The page's sections, as a row of links under its title. */
+.doc-toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.doc-toc a {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--plane);
+  text-decoration: none;
+}
+
+.doc-page section {
+  scroll-margin-top: 12px;
+}
+
+.doc-page code {
+  font-size: 0.9em;
 }
 
 /* A wide table scrolls inside its own box; the page never scrolls sideways. */

@@ -2,7 +2,7 @@ import "./style.css";
 import { drawCharts, type ChartSet } from "./charts";
 import { Currents } from "./currents";
 import { comfortClass, comfortSentence, compass, STYLES } from "./comfort";
-import { loadJson, type Conditions, type HabitatHours, type PlanetBoats, type SeabedManifest, type Status, type Style, type TidePlace, type VectorField, type Zone } from "./data";
+import { loadJson, type Conditions, type HabitatHours, type PlanetBoats, type Status, type Style, type TidePlace, type VectorField, type Zone } from "./data";
 import { BayMap } from "./map";
 import { PLANET_BOATS_SOURCE, PLANET_BOATS_URL, usable } from "./planetboats";
 import { store, stored } from "./storage";
@@ -49,7 +49,7 @@ let model: Model | null = null;
 let charts: ChartSet | null = null;
 
 const panel = $("panel");
-const bayMap = new BayMap($("map"), (id) => selectZone(id), renderSeabedSources);
+const bayMap = new BayMap($("map"), (id) => selectZone(id));
 bayMap.setStyle(state.style);
 // In `npm run dev` only: a handle on the map, for moving it from the console.
 if (import.meta.env.DEV) Object.assign(window, { bayMap });
@@ -63,7 +63,8 @@ const num = (value: number | null | undefined, digits: number, unit: string): st
   value == null ? "–" : `${value.toFixed(digits)} ${unit}`;
 
 function applyPadding(): void {
-  const bar = 64;
+  // Below the top bar, which sits lower when the phone's status bar takes the top of the screen.
+  const bar = Math.max(64, Math.round((document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0) + 8));
   if (WIDE.matches) {
     bayMap.setPadding({ top: bar, right: panel.offsetWidth + 24, bottom: 24, left: 24 });
   } else {
@@ -317,45 +318,6 @@ function renderFreshness(): void {
   $("source-status").innerHTML = list ? `<h3>Data status</h3><ul>${list}</ul>` : "";
 }
 
-function renderThresholds(): void {
-  const styles = model?.conditions.thresholds.styles;
-  if (!styles) return;
-  const row = (s: (typeof STYLES)[number]) => {
-    const t = styles[s.id];
-    if (!t) return "";
-    const cell = (l: { wind_kn: number; gust_kn: number; wave_m: number }) =>
-      `<td>wind ${l.wind_kn} kn, gusts ${l.gust_kn} kn, waves ${l.wave_m} m</td>`;
-    return `<tr><th scope="row">${s.label}</th>${cell(t.good)}${cell(t.fair)}</tr>`;
-  };
-  $("thresholds").innerHTML = `<table>
-      <thead><tr><th scope="col"></th><th scope="col">Good, up to</th><th scope="col">Fair, up to</th></tr></thead>
-      <tbody>${STYLES.map(row).join("")}</tbody>
-    </table>`;
-
-  // The same for the run of the tide: the limits are the pipeline's, so they are read, not written here.
-  const rule = model?.conditions.thresholds.tide_run;
-  if (rule) {
-    $("tide-run-rule").textContent =
-      `An hour is slack when the current, averaged over the hour, is under ${percent(rule.slack_share)} of what that place ` +
-      `usually reaches at its fastest, and running from ${percent(rule.running_share)}. Where the usual fastest is under ` +
-      `${rule.min_peak_kn} knots the tide is not rated: there the wind moves the water more than the tide does.`;
-  }
-}
-
-/** The About panel's list of depth sources, with how much of the water each one covers. */
-function renderSeabedSources(manifest: SeabedManifest): void {
-  const sources = manifest.layers.depth_source.classes.filter((c) => (c.cells ?? 0) > 0);
-  const sea = sources.reduce((sum, c) => sum + (c.cells ?? 0), 0);
-  $("seabed-sources").innerHTML = sources
-    .map((c) => {
-      const share = (100 * (c.cells ?? 0)) / sea;
-      const quality = manifest.quality[c.quality ?? 0];
-      return `<li><strong>${esc(c.label)}</strong>, ${share < 1 ? "under 1" : share.toFixed(0)}% of the water.
-        ${esc(quality.label)}: ${esc((quality.detail ?? "").replace(/\.$/, ""))}.</li>`;
-    })
-    .join("");
-}
-
 function renderAll(): void {
   renderTabs();
   renderReadout();
@@ -363,7 +325,6 @@ function renderAll(): void {
   renderDay();
   renderMarkers();
   renderFreshness();
-  renderThresholds();
 }
 
 // ---------------------------------------------------------------- actions
@@ -426,13 +387,62 @@ $("charts").addEventListener("mouseleave", () => {
   renderMarkers();
 });
 
-$("sheet-toggle").addEventListener("click", () => {
-  const expanded = panel.classList.toggle("expanded");
-  $("sheet-toggle").setAttribute("aria-expanded", String(expanded));
+// ---------------------------------------------------------------- the sheet on a phone
+
+/** The sheet's heights as shares of the screen, as style.css has them (.panel, .panel.expanded). */
+const SHEET_CLOSED = 0.34;
+const SHEET_OPEN = 0.9;
+const grip = $("sheet-toggle");
+
+/** Open or close the sheet. Closed, it goes back to its top, where the rating is. */
+function setSheet(open: boolean): void {
+  panel.classList.toggle("expanded", open);
+  panel.style.height = "";
+  grip.setAttribute("aria-expanded", String(open));
+  if (!open) panel.scrollTo({ top: 0 });
   window.setTimeout(() => {
     applyPadding();
     charts?.resize();
   }, 260);
+}
+
+// The grip can be dragged as well as tapped: let go above halfway and the sheet opens.
+let drag: { y: number; height: number; moved: boolean } | null = null;
+let dragged = false;
+grip.addEventListener("pointerdown", (event) => {
+  if (WIDE.matches) return;
+  drag = { y: event.clientY, height: panel.offsetHeight, moved: false };
+  grip.setPointerCapture(event.pointerId);
+});
+grip.addEventListener("pointermove", (event) => {
+  if (!drag) return;
+  const rise = drag.y - event.clientY;
+  if (!drag.moved && Math.abs(rise) < 6) return;
+  drag.moved = true;
+  panel.classList.add("dragging");
+  const screen = window.innerHeight;
+  const height = Math.min(screen * SHEET_OPEN, Math.max(screen * SHEET_CLOSED * 0.6, drag.height + rise));
+  panel.style.height = `${height}px`;
+});
+const letGo = (): void => {
+  if (!drag) return;
+  const moved = drag.moved;
+  drag = null;
+  panel.classList.remove("dragging");
+  if (!moved) return;
+  // The click that follows a drag is not a tap.
+  dragged = true;
+  const half = (window.innerHeight * (SHEET_CLOSED + SHEET_OPEN)) / 2;
+  setSheet(panel.offsetHeight > half);
+};
+grip.addEventListener("pointerup", letGo);
+grip.addEventListener("pointercancel", letGo);
+grip.addEventListener("click", () => {
+  if (dragged) {
+    dragged = false;
+    return;
+  }
+  setSheet(!panel.classList.contains("expanded"));
 });
 
 $("about-open").addEventListener("click", () => $<HTMLDialogElement>("about").showModal());

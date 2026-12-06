@@ -428,7 +428,7 @@ def test_written_files_match_what_the_manifest_says(sky, built, tmp_path):
 def test_the_committed_archive_is_the_one_the_manifest_describes():
     path = ROOT / "web" / "public" / "imagery" / "manifest.json"
     if not path.exists():
-        pytest.skip("no picture has been built")
+        pytest.skip("no picture is committed: retired from the map, docs/imagery.md")
     made = json.loads(path.read_text())
     data = (ROOT / "web" / "public" / made["archive"]["url"].removeprefix("/")).read_bytes()
     assert made["archive"]["bytes"] == len(data)
